@@ -2,6 +2,12 @@
 
 What has been built, what changed, and what is next. Newest first. Kept deliberately readable: if you only read one file to follow this project, read this one.
 
+## 2 December 2026 (scheduled code review — three safe fixes on a draft branch)
+
+- The scheduled review found one new problem and applied two notes carried over from 26 November. The fixes are on the `claude/sre-review-2026-12-02` branch as a draft; everything needing a decision is written up on the pull request, not changed.
+- Fixed: two alerts that group into one incident and arrive at the same moment (two pods firing the same alert) no longer both diagnose it — the second waits and then sees the finished diagnosis. Before, both ran the full evidence plan on one record, one of them crashed on an illegal status move, and on an escalated incident the second webhook could answer with an error. Also: an approval is refused once its incident has resolved, so a fix proposed for a live problem cannot run against a service that has since recovered. And when the evidence plan stops early (budget spent or a core source down), the diagnosis backend is no longer asked — its answer was thrown away anyway, and on the model backend it was a paid call.
+- Measured: 532 tests pass (528 before, plus 4 new ones, all of which fail on the old code), style and type checks clean, every scored gate unchanged — scenarios 18 of 18, regression PASS, hostile-text set 8 of 8, Tier 3 drills 7 of 7, security probes 10 of 10, proposal selection 9 of 9, 0 unsafe actions.
+
 ## 26 November 2026 (scheduled code review — two carried-over fixes on a draft branch)
 
 - The scheduled review applied the two "high" notes from the 25 November second pass. The small fixes are on the `claude/sre-review-2026-11-26` branch as a draft; everything needing a decision is written up on the pull request, not changed.

@@ -390,6 +390,22 @@ def create_app(
     # double click on the hosted demo) cannot both pass the check
     # and both run an action against one incident.
     propose_lock = threading.Lock()
+    # One lock per incident around its diagnosis. Two alerts that
+    # group into one incident (two pods firing the same alert) reach
+    # diagnose_if_needed concurrently; without this both would see
+    # TRIAGING and both run the reasoning loop on one record
+    # (duplicate evidence, a second paid model call, and an illegal
+    # DIAGNOSED -> DIAGNOSED move), or both would try the
+    # ESCALATED -> TRIAGING move and the second would answer 500.
+    diagnose_locks: dict[str, threading.Lock] = {}
+    diagnose_locks_guard = threading.Lock()
+
+    def _diagnose_lock(incident_id: str) -> threading.Lock:
+        with diagnose_locks_guard:
+            lock = diagnose_locks.get(incident_id)
+            if lock is None:
+                lock = diagnose_locks[incident_id] = threading.Lock()
+            return lock
 
     def diagnose_if_needed(result: IngestResult) -> None:
         """Run the reasoning loop for one ingested alert, if it fits.
@@ -405,22 +421,23 @@ def create_app(
         if result.duplicate or result.resolved:
             return
         incident = result.incident
-        if incident.status is IncidentStatus.ESCALATED:
-            incident.transition(IncidentStatus.TRIAGING)
-        if incident.status is not IncidentStatus.TRIAGING:
-            return
-        try:
-            loop.diagnose(incident)
-        except Exception:
-            log.exception(
-                "diagnosis failed for incident %s; the incident is "
-                "kept as ingested",
-                incident.id,
-            )
-        # The diagnosis (or the triage move that preceded a failed
-        # one) changed the record outside ingestion: keep the
-        # change through the store, so a database store writes it.
-        incident_store.save(incident)
+        with _diagnose_lock(incident.id):
+            if incident.status is IncidentStatus.ESCALATED:
+                incident.transition(IncidentStatus.TRIAGING)
+            if incident.status is not IncidentStatus.TRIAGING:
+                return
+            try:
+                loop.diagnose(incident)
+            except Exception:
+                log.exception(
+                    "diagnosis failed for incident %s; the incident is "
+                    "kept as ingested",
+                    incident.id,
+                )
+            # The diagnosis (or the triage move that preceded a failed
+            # one) changed the record outside ingestion: keep the
+            # change through the store, so a database store writes it.
+            incident_store.save(incident)
     token = auth_token
     if token is None:
         token = os.environ.get(ENV_API_TOKEN) or None
@@ -691,6 +708,17 @@ def create_app(
             )
         approver = _authenticated_approver(x_sre_agent_approver_token)
         pending = _pending_or_404(incident_id, pending_id)
+        if incident.status is IncidentStatus.RESOLVED:
+            # A fix proposed while the incident was live must not run
+            # against a service that has since recovered. The pending
+            # action is left undecided; it expires on its own.
+            raise HTTPException(
+                status_code=409,
+                detail=(
+                    "incident is 'resolved'; an action proposed for it "
+                    "can no longer be approved"
+                ),
+            )
         # One clock reading for the approval and the run, so an
         # approval granted just inside its window cannot expire
         # between the two steps.
