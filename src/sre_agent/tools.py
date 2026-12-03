@@ -108,13 +108,18 @@ _SECRET_PATTERNS: list[tuple[re.Pattern[str], str]] = [
     # quote, so one password inside a connection string
     # (``Server=db;Password=…;Database=app``) is cleaned without
     # eating the rest of the string. An opening quote is kept.
+    # A quoted key (``"password": "…"``, as in a JSON log line)
+    # is matched too: its closing quote may sit before the
+    # separator. ``secret_access_key`` / ``access_key`` cover
+    # cloud credential pairs (``aws_secret_access_key=…``).
     (
         re.compile(
             r"(?i)(password|passwd|pwd|client[_-]?secret|access[_-]?token"
             r"|refresh[_-]?token|id[_-]?token|auth[_-]?token"
-            r"|session[_-]?token|account[_-]?key|secret|token|api[_-]?key|apikey"
+            r"|session[_-]?token|account[_-]?key"
+            r"|(?:secret[_-]?)?access[_-]?key|secret|token|api[_-]?key|apikey"
             r"|private[_-]?key)"
-            r"(\s*[:=]\s*[\"']?)[^\s;,\"']+"
+            r"([\"']?\s*[:=]\s*[\"']?)[^\s;,\"']+"
         ),
         r"\1\2[redacted]",
     ),

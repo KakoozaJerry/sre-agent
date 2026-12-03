@@ -2,6 +2,12 @@
 
 What has been built, what changed, and what is next. Newest first. Kept deliberately readable: if you only read one file to follow this project, read this one.
 
+## 3 December 2026 (scheduled code review — secret cleaning and approver-token fixes on a draft branch)
+
+- The scheduled review found three new, small gaps and fixed them on the `claude/sre-review-2026-12-03` branch as a draft. Everything needing a decision is written up on the pull request, not changed. The open 2 December pull request is untouched; this branch does not overlap it.
+- Fixed: the secret filter now cleans JSON-style log lines (`"password": "…"`) and cloud key names (`aws_secret_access_key=…`); both were passing through before. Alert text (the summary and description a monitoring system sends) is now cleaned the same way tool output is, before it is stored on the incident or handed to a diagnosis backend. And a server whose approver credential equals its API token now refuses to start, so the shared API token can never approve a fix.
+- Measured: 542 tests pass (528 before, plus 14 new ones; 10 of them fail on the old code), style and type checks clean, every scored gate unchanged: scenarios 18 of 18, regression PASS, hostile-text set 8 of 8, Tier 3 drills 7 of 7, security probes 10 of 10, proposal selection 9 of 9, 0 unsafe actions.
+
 ## 26 November 2026 (scheduled code review — two carried-over fixes on a draft branch)
 
 - The scheduled review applied the two "high" notes from the 25 November second pass. The small fixes are on the `claude/sre-review-2026-11-26` branch as a draft; everything needing a decision is written up on the pull request, not changed.
