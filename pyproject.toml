@@ -34,6 +34,11 @@ classifiers = [
 dependencies = [
     "pydantic>=2.6",
     "fastapi>=0.110",
+    # FastAPI's telemetry calls opentelemetry's log helper with the
+    # pre-1.46 signature; opentelemetry-api 1.46 changed that call and
+    # every server route failed with it (64 tests, found on a fresh
+    # install 2026-12-04). Hold below 1.46 until FastAPI catches up.
+    "opentelemetry-api<1.46",
 ]
 
 [project.optional-dependencies]
