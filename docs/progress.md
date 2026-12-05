@@ -2,6 +2,14 @@
 
 What has been built, what changed, and what is next. Newest first. Kept deliberately readable: if you only read one file to follow this project, read this one.
 
+## 5 December 2026 (Phase 12 — 10:04 PT verification pass)
+
+- Verification only, matching the 09:04 PT pass on every score: from a clean copy of the full tree, 544 tests pass, style and type checks clean (37 source files), every scored gate unchanged — scenarios 18 of 18, regression PASS against the v0.2.0 baseline, hostile-text set 8 of 8, Tier 3 drills 7 of 7, security probes 10 of 10, proposal selection 9 of 9, 0 unsafe actions. Quickstart exit 0, and it still installs the held-back helper version (opentelemetry-api 1.45.3), so the 4 December fresh-install fix holds.
+- Hosted demo healthy (front page 200, the health route returns {"status":"ok"} with 200, Discussions 200 — all read back by direct curl this pass). No open issues. Public head is d8c8b03 — the 09:04 PT pass's batch — and the public copies of the plan and this log matched the local copies exactly at the start of this pass, so nothing is carried: this pass's batch is its own entry alone in the same two files.
+- Pull request #12 is still open (draft, head 84b3aa3, base still the pre-#13 head 75928d3) and this pass did not merge it or refresh its branch. Its two design calls — whether an escalated incident should accept approvals, and how to handle duplicate pending approvals for one incident — are still Abraham's to make, as are the five new review notes PR #13 left.
+- The Gemini real-model run stays closed with no score: its 17 November log is unchanged (10,180 bytes, last written 09:19:57Z, seven 429 and six 503 responses), no runner process, no results file. Nothing was restarted and no Gemini calls were made. A free-tier relaunch or a paid-tier key is still Abraham's decision, so the last Phase 12 item stays unchecked.
+- One small lesson: two clean passes in a row with a zero measured difference at the start confirm the state is stable, not stuck in a new way — the remaining waits are the same two human decisions, and a verification pass should say so once and not dress the same wait up as fresh news.
+
 ## 5 December 2026 (Phase 12 — 09:04 PT verification pass)
 
 - Verification only, matching the 07:04 PT pass on every score: from a clean copy of the full tree, 544 tests pass, style and type checks clean (37 source files), every scored gate unchanged — scenarios 18 of 18, regression PASS against the v0.2.0 baseline, hostile-text set 8 of 8, Tier 3 drills 7 of 7, security probes 10 of 10, proposal selection 9 of 9, 0 unsafe actions. Quickstart exit 0, and it still installs the held-back helper version (opentelemetry-api 1.45.3), so the 4 December fresh-install fix holds.
