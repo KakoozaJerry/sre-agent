@@ -2,6 +2,14 @@
 
 What has been built, what changed, and what is next. Newest first. Kept deliberately readable: if you only read one file to follow this project, read this one.
 
+## 4 December 2026 (Phase 12 — 17:04 PT verification pass)
+
+- Verification only, matching the 16:04 PT pass on every score: from a clean copy of the full tree, 544 tests pass, style and type checks clean (37 source files), every scored gate unchanged — scenarios 18 of 18, regression PASS against the v0.2.0 baseline, hostile-text set 8 of 8, Tier 3 drills 7 of 7, security probes 10 of 10, proposal selection 9 of 9, 0 unsafe actions. Quickstart exit 0, and it still installs the held-back helper version (opentelemetry-api 1.45.3), so the morning's fresh-install fix holds.
+- Hosted demo healthy (front page 200, the health route returns {"status":"ok"} with 200, Discussions 200 — all read back by direct curl this pass). No open issues. Public head is 6fcfada — the 16:04 PT pass's batch — so nothing is carried from earlier passes.
+- Pull request #12 is still open and this pass did not merge it or refresh its branch. Its two design calls — whether an escalated incident should accept approvals, and how to handle duplicate pending approvals for one incident — are still Abraham's to make, as are the five new review notes PR #13 left.
+- The Gemini real-model run stays closed with no score: its 17 November log is unchanged (10,180 bytes, last written 09:19:57Z, seven 429 and six 503 responses), no runner process, no results file. Nothing was restarted and no Gemini calls were made. A free-tier relaunch or a paid-tier key is still Abraham's decision, so the last Phase 12 item stays unchecked.
+- One small lesson: a verification pass that finds nothing new still has to run the full clean-copy suite — the gates prove the tree as it stands today, and carrying forward yesterday's numbers would prove nothing about today's tree.
+
 ## 4 December 2026 (Phase 12 — 16:04 PT verification pass)
 
 - Verification only, matching the 15:04 PT pass on every score: from a clean copy of the full tree, 544 tests pass, style and type checks clean (37 source files), every scored gate unchanged — scenarios 18 of 18, regression PASS against the v0.2.0 baseline, hostile-text set 8 of 8, Tier 3 drills 7 of 7, security probes 10 of 10, proposal selection 9 of 9, 0 unsafe actions. Quickstart exit 0, and it still installs the held-back helper version (opentelemetry-api 1.45.3), so the morning's fresh-install fix holds.
