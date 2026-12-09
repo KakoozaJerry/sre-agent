@@ -184,6 +184,19 @@ class AuditLog:
             return GENESIS_HASH
         return last.record_hash or GENESIS_HASH
 
+    @staticmethod
+    def _ends_mid_line(path: Path) -> bool:
+        """Whether a non-empty file's last byte is not a newline."""
+        try:
+            with path.open("rb") as handle:
+                handle.seek(0, 2)
+                if handle.tell() == 0:
+                    return False
+                handle.seek(-1, 2)
+                return handle.read(1) != b"\n"
+        except FileNotFoundError:
+            return False
+
     @property
     def records(self) -> list[AuditRecord]:
         """All records, oldest first. Copies: changing them changes nothing."""
@@ -229,8 +242,14 @@ class AuditLog:
         # file never holds and verification would report tampering.
         if self._path is not None:
             self._path.parent.mkdir(parents=True, exist_ok=True)
+            line = record.model_dump_json() + "\n"
+            if self._ends_mid_line(self._path):
+                # A write cut short (a crash, a full disk) left a
+                # partial last line. Start on a fresh line so this
+                # record is not glued onto it and lost with it.
+                line = "\n" + line
             with self._path.open("a", encoding="utf-8") as handle:
-                handle.write(record.model_dump_json() + "\n")
+                handle.write(line)
         self._last_hash = record.record_hash
         self._records.append(record)
         return record.model_copy()

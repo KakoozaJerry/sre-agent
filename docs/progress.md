@@ -2,6 +2,12 @@
 
 What has been built, what changed, and what is next. Newest first. Kept deliberately readable: if you only read one file to follow this project, read this one.
 
+## 9 December 2026 (scheduled code review)
+
+- Five small fixes, each with a test that fails on the old code. Live service status now counts only the target's own Prometheus series, so a failing neighbour no longer marks a healthy service "degraded". A log timestamp with no time zone is read as UTC, so log lines can be sorted together. Every text field of a service status is now cleaned for secrets, not only the message. An audit record written after a crash cut the last line short now starts on a new line, so the crash does not lose the new record too. Publishing a release now waits for the tests to pass.
+- 551 tests pass (543 before, plus 8 new). Style and type checks are clean. Every scored gate is unchanged: scenarios 18 of 18, regression PASS, hostile-text set 8 of 8, Tier 3 drills 7 of 7, security probes 10 of 10, proposal selection 9 of 9, 0 unsafe actions. The regression baseline was not updated.
+- Anything that needs a design decision stays listed in the review PR's notes.
+
 ## 6 December 2026 (Phase 12 — 10:04 PT verification pass)
 
 - Verification only, matching the 05:04 PT pass on every score: from a clean copy of the full tree, 544 tests pass, style and type checks clean (37 source files), every scored gate unchanged — scenarios 18 of 18, regression PASS against the v0.2.0 baseline, hostile-text set 8 of 8, Tier 3 drills 7 of 7, security probes 10 of 10, proposal selection 9 of 9, 0 unsafe actions. Quickstart exit 0, and it still installs the held-back helper version (opentelemetry-api 1.45.3), so the 4 December fresh-install fix holds.
