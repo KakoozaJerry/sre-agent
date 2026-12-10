@@ -45,6 +45,7 @@ assembled for the Compose demo in ``demo_live.py``.
 from __future__ import annotations
 
 import json
+import math
 import re
 import urllib.parse
 import urllib.request
@@ -144,7 +145,7 @@ _SECRET_PATTERNS: list[tuple[re.Pattern[str], str]] = [
     # Credentials inside a URL: scheme://user:password@host —
     # the scheme, user and host are kept, the password is not.
     (
-        re.compile(r"([a-zA-Z][a-zA-Z0-9+.-]*://[^/\s:@]+:)[^/\s@]+(@)"),
+        re.compile(r"([a-zA-Z][a-zA-Z0-9+.-]*://[^/\s:@]*:)[^\s@]+(@)"),
         r"\1[redacted]\2",
     ),
     (re.compile(r"(?i)bearer\s+\S+"), "[redacted]"),
@@ -349,7 +350,9 @@ def parse_prometheus_response(payload: dict[str, object]) -> list[MetricSeries]:
             try:
                 ts = datetime.fromtimestamp(float(point[0]), tz=UTC)
                 samples.append(MetricSample(timestamp=ts, value=float(point[1])))
-            except (TypeError, ValueError):
+            except (TypeError, ValueError, OverflowError, OSError):
+                # One bad point (an out-of-range timestamp such as
+                # "Infinity") must not discard the whole reply.
                 continue
         series.append(MetricSeries(metric=metric_name, labels=labels, samples=samples))
     return series
@@ -466,7 +469,11 @@ def _entry_matches(entry: LogEntry, request: SearchLogsRequest) -> bool:
         return False
     if request.namespace is not None and entry.namespace != request.namespace:
         return False
-    return not (request.level is not None and entry.level.upper() != request.level)
+    if request.level is None:
+        return True
+    level = entry.level.upper()
+    # "WARNING" (Python logging's name) is the same level as "WARN".
+    return ("WARN" if level == "WARNING" else level) == request.level
 
 
 class InMemoryLogsBackend:
@@ -644,7 +651,12 @@ class PrometheusServiceStatusBackend:
             return None
 
         def _latest(series: list[MetricSeries]) -> float | None:
-            values = [s.samples[-1].value for s in series if s.samples]
+            # NaN would win or lose max() arbitrarily; keep real numbers.
+            values = [
+                s.samples[-1].value
+                for s in series
+                if s.samples and math.isfinite(s.samples[-1].value)
+            ]
             return max(values) if values else None
 
         error_value = _latest(errors)

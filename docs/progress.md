@@ -2,6 +2,14 @@
 
 What has been built, what changed, and what is next. Newest first. Kept deliberately readable: if you only read one file to follow this project, read this one.
 
+## 10 December 2026 — scheduled code review (draft PR)
+
+- A scheduled review of the agent's code found eight small bugs, fixed them on a review branch, and added a regression test for each (`tests/test_review_fixes_2026_12_10.py`). 552 tests pass, style and type checks are clean, and every scored gate is unchanged.
+- Approvals: a pending fix can no longer run once its incident has resolved (409, nothing runs), and turning a pending fix down is now written to the audit log with the name of the person who did it, as an approval already was.
+- Untrusted input: newlines in an alert's text are collapsed to spaces, so an alert can no longer start its own section in a postmortem or a model prompt. A model reply with an impossibly large confidence number, or any reply that crashes the parser, is now refused whole and no longer stops the diagnosis.
+- Evidence: passwords in connection URLs are now cleaned when the password contains "/" or the user name is empty (for example `redis://:pw@host`). A single unreadable Prometheus timestamp or Kubernetes restart count no longer throws away the whole reply. Log lines at level WARNING now match a WARN search. A NaN error value no longer lets a live status check call a failing service healthy. The Azure workspace id is escaped fully in the request path.
+- Larger items are left as notes on the pull request, for Abraham to decide.
+
 ## 6 December 2026 (Phase 12 — 10:04 PT verification pass)
 
 - Verification only, matching the 05:04 PT pass on every score: from a clean copy of the full tree, 544 tests pass, style and type checks clean (37 source files), every scored gate unchanged — scenarios 18 of 18, regression PASS against the v0.2.0 baseline, hostile-text set 8 of 8, Tier 3 drills 7 of 7, security probes 10 of 10, proposal selection 9 of 9, 0 unsafe actions. Quickstart exit 0, and it still installs the held-back helper version (opentelemetry-api 1.45.3), so the 4 December fresh-install fix holds.
