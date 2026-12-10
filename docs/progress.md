@@ -2,6 +2,14 @@
 
 What has been built, what changed, and what is next. Newest first. Kept deliberately readable: if you only read one file to follow this project, read this one.
 
+## 9 December 2026 (Phase 12 — 18:04 PT verification pass)
+
+- Verification only, matching the 9 December 13:04 PT pass on every score: from a clean copy of the full tree, 544 tests pass, style and type checks clean (37 source files), every scored gate unchanged — scenarios 18 of 18, regression PASS against the v0.2.0 baseline, hostile-text set 8 of 8, Tier 3 drills 7 of 7, security probes 10 of 10, proposal selection 9 of 9, 0 unsafe actions. Quickstart exit 0, and it still installs the held-back helper version (opentelemetry-api 1.45.3), so the 4 December fresh-install fix holds.
+- Hosted demo healthy (front page 200, the health route returns {"status":"ok"} with 200, Discussions 200 — all read back by direct curl this pass). No open issues, read back through the GitHub connector. Public head is b0c5122 — the 13:04 PT pass's batch, landed 2026-12-10T02:59:15Z — and the public copies of the plan and this log matched the local copies exactly before this pass (verified by direct raw read in both files), so the held-entry carry that ran from 6 December is closed and this pass's batch is this one entry in the same two files.
+- Pull requests #12 (draft, head 84b3aa3, base still the pre-#13 head 75928d3) and #14 (draft, head 7cbb1c8, base a72161b, the scheduled code review proposing five small fixes) are both still open and unchanged. This pass merged neither — PR #12's two design calls (whether an escalated incident should accept approvals, and how to handle duplicate pending approvals for one incident), PR #13's five review notes and PR #14's review notes are still Abraham's to decide.
+- The Gemini real-model run stays closed with no score: its 17 November log is unchanged (10,180 bytes, last written 09:19:57Z, seven 429 and six 503 responses), no runner process, no results file. Nothing was restarted and no Gemini calls were made. A free-tier relaunch or a paid-tier key is still Abraham's decision, so the last Phase 12 item stays unchecked.
+- One small lesson: a landed batch is proven by the remote head moving and the raw diff reaching zero, not by the push call returning — this pass is the first with no held entries to carry, which is what a closed carry looks like.
+
 ## 9 December 2026 (Phase 12 — 13:04 PT verification pass)
 
 - Verification only, matching the 9 December 11:04 PT pass on every score: from a clean copy of the full tree, 544 tests pass, style and type checks clean (37 source files), every scored gate unchanged — scenarios 18 of 18, regression PASS against the v0.2.0 baseline, hostile-text set 8 of 8, Tier 3 drills 7 of 7, security probes 10 of 10, proposal selection 9 of 9, 0 unsafe actions. Quickstart exit 0, and it still installs the held-back helper version (opentelemetry-api 1.45.3), so the 4 December fresh-install fix holds.
