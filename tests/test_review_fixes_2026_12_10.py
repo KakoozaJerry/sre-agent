@@ -216,7 +216,9 @@ def test_a_nan_error_value_does_not_make_a_service_look_healthy():
 
     def series(value):
         return MetricSeries(
-            metric="m", samples=[MetricSample(timestamp=datetime.now(UTC), value=value)]
+            metric="m",
+            labels={"service": "checkout", "namespace": "shop"},
+            samples=[MetricSample(timestamp=datetime.now(UTC), value=value)],
         )
 
     metrics = SimpleNamespace(

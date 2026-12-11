@@ -402,6 +402,25 @@ class PrometheusMetricsBackend:
 # ---------------------------------------------------------------------------
 
 
+def _parse_log_timestamp(ts: object) -> datetime:
+    """A log line's timestamp, always timezone-aware (UTC).
+
+    A missing or unreadable value gives "now". An ISO value with no
+    offset is taken as UTC: every other timestamp in the agent is
+    UTC-aware, and a naive one would make any comparison or sort
+    across entries raise ``TypeError``.
+    """
+    if not isinstance(ts, str):
+        return datetime.now(UTC)
+    try:
+        when = datetime.fromisoformat(ts)
+    except ValueError:
+        return datetime.now(UTC)
+    if when.tzinfo is None:
+        when = when.replace(tzinfo=UTC)
+    return when
+
+
 class LogEntry(BaseModel):
     timestamp: datetime
     service: str
@@ -529,13 +548,7 @@ class FileLogsBackend:
                 service=self._default_service,
                 message=line,
             )
-        ts = obj.get("timestamp")
-        when = datetime.now(UTC)
-        if isinstance(ts, str):
-            try:
-                when = datetime.fromisoformat(ts)
-            except ValueError:
-                when = datetime.now(UTC)
+        when = _parse_log_timestamp(obj.get("timestamp"))
         return LogEntry(
             timestamp=when,
             service=str(obj.get("service", self._default_service)),
@@ -650,12 +663,23 @@ class PrometheusServiceStatusBackend:
             )
             return None
 
+        def _is_target(series: MetricSeries) -> bool:
+            # Only this target's series count: a degraded neighbour
+            # must not mark this service degraded. A series with no
+            # namespace label is matched on service alone.
+            labels = series.labels
+            if labels.get("service") != target.service:
+                return False
+            namespace = labels.get("namespace")
+            return namespace is None or namespace == target.namespace
+
         def _latest(series: list[MetricSeries]) -> float | None:
-            # NaN would win or lose max() arbitrarily; keep real numbers.
+            # NaN would win or lose max() arbitrarily; keep real numbers,
+            # and only the target's own series.
             values = [
                 s.samples[-1].value
                 for s in series
-                if s.samples and math.isfinite(s.samples[-1].value)
+                if s.samples and _is_target(s) and math.isfinite(s.samples[-1].value)
             ]
             return max(values) if values else None
 
@@ -721,13 +745,7 @@ class SampleServiceLogsBackend:
         for item in raw:
             if not isinstance(item, dict):
                 continue
-            when = datetime.now(UTC)
-            ts = item.get("timestamp")
-            if isinstance(ts, str):
-                try:
-                    when = datetime.fromisoformat(ts)
-                except ValueError:
-                    when = datetime.now(UTC)
+            when = _parse_log_timestamp(item.get("timestamp"))
             entries.append(
                 LogEntry(
                     timestamp=when,
@@ -805,9 +823,9 @@ class ToolLayer:
         kept = [
             LogEntry(
                 timestamp=e.timestamp,
-                service=e.service,
-                namespace=e.namespace,
-                level=e.level,
+                service=redact_secrets(e.service),
+                namespace=redact_secrets(e.namespace),
+                level=redact_secrets(e.level),
                 message=_bound(redact_secrets(e.message), MAX_LOG_MESSAGE_CHARS),
             )
             for e in found[: request.limit]
@@ -823,7 +841,12 @@ class ToolLayer:
         status = self._services.get(target)
         if status is None:
             return ServiceStatusResult(target=target, found=False)
-        clean = status.model_copy(update={"message": redact_secrets(status.message)})
+        clean = status.model_copy(
+            update={
+                field: redact_secrets(getattr(status, field))
+                for field in ("service", "namespace", "status", "version", "message")
+            }
+        )
         return ServiceStatusResult(target=target, found=True, status=clean)
 
 

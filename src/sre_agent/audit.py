@@ -38,6 +38,7 @@ from __future__ import annotations
 
 import hashlib
 import json
+import os
 import threading
 from pathlib import Path
 
@@ -133,9 +134,22 @@ def verify_audit_file(path: str | Path) -> list[str]:
     """Read an audit file back and check its hash chain.
 
     Returns the problems ``verify_audit_records`` found; an empty
-    list means the file's chain is intact.
+    list means the file's chain is intact. An unreadable line (a
+    write cut short, say) is reported as a problem rather than
+    raising, so the rest of the file is still checked.
     """
-    return verify_audit_records(read_audit_file(path))
+    records: list[AuditRecord] = []
+    problems: list[str] = []
+    for number, line in enumerate(
+        Path(path).read_text(encoding="utf-8").splitlines(), start=1
+    ):
+        if not line.strip():
+            continue
+        try:
+            records.append(AuditRecord.model_validate_json(line))
+        except ValueError:
+            problems.append(f"line {number} is unreadable (not a whole audit record)")
+    return problems + verify_audit_records(records)
 
 
 class AuditLog:
@@ -169,20 +183,40 @@ class AuditLog:
                 for line in path.read_text(encoding="utf-8").splitlines()
                 if line.strip()
             ]
-            if not lines:
-                return GENESIS_HASH
-            last = AuditRecord.model_validate_json(lines[-1])
-        except (OSError, ValueError) as exc:
-            # New records will start a fresh chain; verification will
-            # flag the break, but say so now rather than silently.
+        except OSError as exc:
             log.warning(
-                "audit log %s: last record unreadable (%s); "
-                "new records start from the genesis hash",
+                "audit log %s: unreadable (%s); new records start from the genesis hash",
                 path,
                 type(exc).__name__,
             )
             return GENESIS_HASH
-        return last.record_hash or GENESIS_HASH
+        # Continue from the last readable record: a torn final line
+        # must not restart the chain and orphan everything before it.
+        for line in reversed(lines):
+            try:
+                return AuditRecord.model_validate_json(line).record_hash or GENESIS_HASH
+            except ValueError:
+                continue
+        if lines:
+            log.warning(
+                "audit log %s: no readable record; new records start "
+                "from the genesis hash",
+                path,
+            )
+        return GENESIS_HASH
+
+    @staticmethod
+    def _ends_mid_line(path: Path) -> bool:
+        """Whether a non-empty file's last byte is not a newline."""
+        try:
+            with path.open("rb") as handle:
+                handle.seek(0, 2)
+                if handle.tell() == 0:
+                    return False
+                handle.seek(-1, 2)
+                return handle.read(1) != b"\n"
+        except FileNotFoundError:
+            return False
 
     @property
     def records(self) -> list[AuditRecord]:
@@ -229,8 +263,16 @@ class AuditLog:
         # file never holds and verification would report tampering.
         if self._path is not None:
             self._path.parent.mkdir(parents=True, exist_ok=True)
+            line = record.model_dump_json() + "\n"
+            if self._ends_mid_line(self._path):
+                # A write cut short (a crash, a full disk) left a
+                # partial last line. Start on a fresh line so this
+                # record is not glued onto it and lost with it.
+                line = "\n" + line
             with self._path.open("a", encoding="utf-8") as handle:
-                handle.write(record.model_dump_json() + "\n")
+                handle.write(line)
+                handle.flush()
+                os.fsync(handle.fileno())
         self._last_hash = record.record_hash
         self._records.append(record)
         return record.model_copy()
