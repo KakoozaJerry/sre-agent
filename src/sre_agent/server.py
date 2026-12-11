@@ -178,7 +178,7 @@ from .approvals import (
     create_pending,
     execute_approved,
 )
-from .audit import AuditLog, evaluate_and_audit
+from .audit import AuditLog, evaluate_and_audit, parameters_hash
 from .ingestion import (
     AlertmanagerPayload,
     GenericAlertPayload,
@@ -678,9 +678,28 @@ def create_app(
                         "approvals are disabled in hosted demo mode"
                     ),
                 )
-            pending = create_pending(action, result, incident_id=incident.id)
-            pendings[pending.id] = pending
-            incident_store.save_approval(pending, None)
+            # One live pending per incident, runbook and parameters:
+            # proposing the same fix again (a retry, a double click)
+            # returns the approval already waiting, so two approvals
+            # can never run the same action twice. A different
+            # runbook or different parameters is a different fix.
+            moment = approvals_module._utcnow()
+            pending = next(
+                (
+                    held
+                    for held in pendings.values()
+                    if held.incident_id == incident.id
+                    and held.action.runbook_id == action.runbook_id
+                    and held.parameters_hash == parameters_hash(action)
+                    and held.id not in decisions
+                    and not held.is_expired(moment)
+                ),
+                None,
+            )
+            if pending is None:
+                pending = create_pending(action, result, incident_id=incident.id)
+                pendings[pending.id] = pending
+                incident_store.save_approval(pending, None)
             return {
                 "decision": result.decision.value,
                 "reason": result.reason,
@@ -723,17 +742,6 @@ def create_app(
             )
         approver = _authenticated_approver(x_sre_agent_approver_token)
         pending = _pending_or_404(incident_id, pending_id)
-        if incident.status is IncidentStatus.RESOLVED:
-            # A fix proposed while the incident was live must not run
-            # against a service that has since recovered. The pending
-            # action is left undecided; it expires on its own.
-            raise HTTPException(
-                status_code=409,
-                detail=(
-                    "incident is 'resolved'; an action proposed for it "
-                    "can no longer be approved"
-                ),
-            )
         # One clock reading for the approval and the run, so an
         # approval granted just inside its window cannot expire
         # between the two steps.
@@ -745,13 +753,21 @@ def create_app(
                     detail="this approval has already been decided; "
                     "propose the action again for a new approval",
                 )
-            if incident.status is IncidentStatus.RESOLVED:
-                # The alert recovered while the proposal waited: a fix
-                # for an incident that is over must not run.
+            if incident.status is not IncidentStatus.DIAGNOSED:
+                # A proposal is made for a diagnosed incident, so it
+                # may only run while that diagnosis still stands. If
+                # the alert recovered, a human was handed the
+                # incident (escalated), another fix is already
+                # running, or diagnosis restarted, the pending
+                # action no longer applies; propose it again against
+                # the current diagnosis instead.
                 raise HTTPException(
                     status_code=409,
-                    detail="this incident is resolved; the pending action "
-                    "no longer applies and nothing was run",
+                    detail=(
+                        f"this incident is {incident.status.value}, not "
+                        "diagnosed; the pending action no longer applies "
+                        "and nothing was run"
+                    ),
                 )
             try:
                 grant, allowed = approve_pending(

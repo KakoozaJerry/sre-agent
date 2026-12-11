@@ -163,3 +163,62 @@ def test_a_spent_budget_does_not_call_the_backend():
     assert incident.status is IncidentStatus.ESCALATED
     assert "step budget" in report.summary
     assert backend.calls == 0
+
+
+# --- Design calls settled at merge: escalated, duplicate pendings ---
+
+
+def _approval_client():
+    _, backend = demo_runbooks()
+    store = IncidentStore()
+    client = TestClient(
+        create_app(
+            store,
+            approver_tokens={"approver-token": "Abraham"},
+            tool_layer=demo_tool_layer(),
+            approval_policy=EnvironmentPolicy(
+                environment="demo",
+                granted_tier=Tier.ACT_WITH_APPROVAL,
+                max_replicas_affected=5,
+            ),
+            runbook_backend=backend,
+            audit_log=AuditLog(),
+        )
+    )
+    incident_id = client.post("/webhooks/generic", json=ALERT).json()["incident_id"]
+    return client, store, backend, incident_id
+
+
+def test_an_approval_is_refused_once_the_incident_escalated():
+    client, store, backend, incident_id = _approval_client()
+    pending = client.post(
+        f"/incidents/{incident_id}/actions",
+        json={"runbook_id": "restart-workload"},
+    ).json()["pending"]
+    (incident,) = store.list_incidents()
+    incident.transition(IncidentStatus.ESCALATED)
+    response = client.post(
+        f"/incidents/{incident_id}/approvals/{pending['id']}/approve",
+        headers={APPROVER_TOKEN_HEADER: "approver-token"},
+    )
+    assert response.status_code == 409
+    assert "escalated" in response.json()["detail"]
+    state = backend.get(
+        Target(environment="demo", namespace="shop", service="checkout")
+    )
+    assert state is not None and state.restarts == 0
+
+
+def test_proposing_the_same_fix_twice_returns_the_same_pending():
+    client, _, _, incident_id = _approval_client()
+    first = client.post(
+        f"/incidents/{incident_id}/actions",
+        json={"runbook_id": "restart-workload"},
+    ).json()["pending"]
+    second = client.post(
+        f"/incidents/{incident_id}/actions",
+        json={"runbook_id": "restart-workload"},
+    ).json()["pending"]
+    assert second["id"] == first["id"]
+    held = client.get(f"/incidents/{incident_id}/approvals").json()
+    assert [p["id"] for p in held] == [first["id"]]
