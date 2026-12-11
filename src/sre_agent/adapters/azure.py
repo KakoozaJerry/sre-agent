@@ -163,7 +163,7 @@ class AzureLogAnalyticsBackend:
     def fetch(self, query: str) -> tuple[list[str], list[dict[str, str]]]:
         url = (
             f"{self._base_url}/v1/workspaces/"
-            f"{urllib.parse.quote(self._workspace_id)}/query"
+            f"{urllib.parse.quote(self._workspace_id, safe='')}/query"
         )
         body = json.dumps({"query": query, "timespan": self._timespan}).encode("utf-8")
         request = urllib.request.Request(
