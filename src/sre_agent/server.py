@@ -178,7 +178,7 @@ from .approvals import (
     create_pending,
     execute_approved,
 )
-from .audit import AuditLog, evaluate_and_audit
+from .audit import AuditLog, evaluate_and_audit, parameters_hash
 from .ingestion import (
     AlertmanagerPayload,
     GenericAlertPayload,
@@ -396,6 +396,22 @@ def create_app(
     # double click on the hosted demo) cannot both pass the check
     # and both run an action against one incident.
     propose_lock = threading.Lock()
+    # One lock per incident around its diagnosis. Two alerts that
+    # group into one incident (two pods firing the same alert) reach
+    # diagnose_if_needed concurrently; without this both would see
+    # TRIAGING and both run the reasoning loop on one record
+    # (duplicate evidence, a second paid model call, and an illegal
+    # DIAGNOSED -> DIAGNOSED move), or both would try the
+    # ESCALATED -> TRIAGING move and the second would answer 500.
+    diagnose_locks: dict[str, threading.Lock] = {}
+    diagnose_locks_guard = threading.Lock()
+
+    def _diagnose_lock(incident_id: str) -> threading.Lock:
+        with diagnose_locks_guard:
+            lock = diagnose_locks.get(incident_id)
+            if lock is None:
+                lock = diagnose_locks[incident_id] = threading.Lock()
+            return lock
 
     def diagnose_if_needed(result: IngestResult) -> None:
         """Run the reasoning loop for one ingested alert, if it fits.
@@ -411,22 +427,23 @@ def create_app(
         if result.duplicate or result.resolved:
             return
         incident = result.incident
-        if incident.status is IncidentStatus.ESCALATED:
-            incident.transition(IncidentStatus.TRIAGING)
-        if incident.status is not IncidentStatus.TRIAGING:
-            return
-        try:
-            loop.diagnose(incident)
-        except Exception:
-            log.exception(
-                "diagnosis failed for incident %s; the incident is "
-                "kept as ingested",
-                incident.id,
-            )
-        # The diagnosis (or the triage move that preceded a failed
-        # one) changed the record outside ingestion: keep the
-        # change through the store, so a database store writes it.
-        incident_store.save(incident)
+        with _diagnose_lock(incident.id):
+            if incident.status is IncidentStatus.ESCALATED:
+                incident.transition(IncidentStatus.TRIAGING)
+            if incident.status is not IncidentStatus.TRIAGING:
+                return
+            try:
+                loop.diagnose(incident)
+            except Exception:
+                log.exception(
+                    "diagnosis failed for incident %s; the incident is "
+                    "kept as ingested",
+                    incident.id,
+                )
+            # The diagnosis (or the triage move that preceded a failed
+            # one) changed the record outside ingestion: keep the
+            # change through the store, so a database store writes it.
+            incident_store.save(incident)
     token = auth_token
     if token is None:
         token = os.environ.get(ENV_API_TOKEN) or None
@@ -661,9 +678,28 @@ def create_app(
                         "approvals are disabled in hosted demo mode"
                     ),
                 )
-            pending = create_pending(action, result, incident_id=incident.id)
-            pendings[pending.id] = pending
-            incident_store.save_approval(pending, None)
+            # One live pending per incident, runbook and parameters:
+            # proposing the same fix again (a retry, a double click)
+            # returns the approval already waiting, so two approvals
+            # can never run the same action twice. A different
+            # runbook or different parameters is a different fix.
+            moment = approvals_module._utcnow()
+            pending = next(
+                (
+                    held
+                    for held in pendings.values()
+                    if held.incident_id == incident.id
+                    and held.action.runbook_id == action.runbook_id
+                    and held.parameters_hash == parameters_hash(action)
+                    and held.id not in decisions
+                    and not held.is_expired(moment)
+                ),
+                None,
+            )
+            if pending is None:
+                pending = create_pending(action, result, incident_id=incident.id)
+                pendings[pending.id] = pending
+                incident_store.save_approval(pending, None)
             return {
                 "decision": result.decision.value,
                 "reason": result.reason,
@@ -717,13 +753,21 @@ def create_app(
                     detail="this approval has already been decided; "
                     "propose the action again for a new approval",
                 )
-            if incident.status is IncidentStatus.RESOLVED:
-                # The alert recovered while the proposal waited: a fix
-                # for an incident that is over must not run.
+            if incident.status is not IncidentStatus.DIAGNOSED:
+                # A proposal is made for a diagnosed incident, so it
+                # may only run while that diagnosis still stands. If
+                # the alert recovered, a human was handed the
+                # incident (escalated), another fix is already
+                # running, or diagnosis restarted, the pending
+                # action no longer applies; propose it again against
+                # the current diagnosis instead.
                 raise HTTPException(
                     status_code=409,
-                    detail="this incident is resolved; the pending action "
-                    "no longer applies and nothing was run",
+                    detail=(
+                        f"this incident is {incident.status.value}, not "
+                        "diagnosed; the pending action no longer applies "
+                        "and nothing was run"
+                    ),
                 )
             try:
                 grant, allowed = approve_pending(
