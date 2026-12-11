@@ -2,6 +2,23 @@
 
 What has been built, what changed, and what is next. Newest first. Kept deliberately readable: if you only read one file to follow this project, read this one.
 
+## 10 December 2026 (Phase 12 — 19:04 PT verification pass)
+
+- Verification only: from a clean copy, 556 tests pass, style and type checks clean (37 source files), every scored gate unchanged — scenarios 18 of 18, regression PASS against the v0.2.0 baseline, hostile-text set 8 of 8, Tier 3 drills 7 of 7, security probes 10 of 10, proposal selection 9 of 9, 0 unsafe actions. Quickstart exit 0, still installing opentelemetry-api 1.45.3.
+- Public main is 2648b7d, the 18:04 PT batch, and our sync record ends at the same commit for the plan and this log. No open issues.
+- One bookkeeping miss was found and fixed: last pass's entry reached the plan but not this log, because its already-present check matched an older day's 18:04 PT heading. The missing entry is restored below.
+- Pull request #12 is ready for review; #14 is still a draft. This pass merged nothing — the order and the review notes are Abraham's decisions.
+- The Gemini real-model run stays closed with no score (17 November log unchanged, no results file). Nothing was restarted and no Gemini calls were made. A free-tier relaunch or a paid-tier key is still Abraham's decision, so the last Phase 12 item stays unchecked.
+- One small lesson: a check for an existing hourly entry must include the date, not just the hour.
+
+## 10 December 2026 (Phase 12 — 18:04 PT verification pass)
+
+- Verification only: from a clean copy of the tree with PR #15 in it, 556 tests pass, style and type checks clean (37 source files), every scored gate unchanged — scenarios 18 of 18, regression PASS against the v0.2.0 baseline, hostile-text set 8 of 8, Tier 3 drills 7 of 7, security probes 10 of 10, proposal selection 9 of 9, 0 unsafe actions. Quickstart exit 0, still installing opentelemetry-api 1.45.3.
+- Public main moved to 03f1beb when PR #15 merged, so the held log entries were checked against the remote files before pushing: the plan file is byte-for-byte the one last synced, and this progress log remotely is exactly the PR #15 copy, with our local copy only adding entries. Nothing remote is overwritten; the held entries travel with this one.
+- No open issues. Pull request #12 is ready for review but now sits behind main; #14 is still a draft. This pass merged nothing — the order and the review notes are Abraham's decisions.
+- The Gemini real-model run stays closed with no score (17 November log unchanged, no results file). Nothing was restarted and no Gemini calls were made. A free-tier relaunch or a paid-tier key is still Abraham's decision, so the last Phase 12 item stays unchecked.
+- One small lesson: when a merge moves main under held bookkeeping, file hashes prove whether the carry is clean.
+
 ## 10 December 2026 — scheduled code review merged (PR #15)
 
 - A scheduled review found ten small bugs and fixed them, with regression tests (`tests/test_review_fixes_2026_12_10.py`). Before merging, the missing NaN-status and Azure-escaping tests were added, a whitespace-only alert summary now falls back to a real title, and the progress log was aligned with main. 556 tests pass, style and type checks are clean, and every scored gate is unchanged. Merged as 03f1beb.
