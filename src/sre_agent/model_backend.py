@@ -500,7 +500,17 @@ class LanguageModelBackend:
                 context.incident.id,
             )
             return [], []
-        return parse_model_reply(reply, context)
+        try:
+            return parse_model_reply(reply, context)
+        except Exception:
+            # A reply the parser cannot handle is refused whole, like
+            # any other bad reply: it must not abort the diagnosis.
+            log.exception(
+                "model reply for incident %s could not be parsed; no "
+                "claims or causes are taken from it",
+                context.incident.id,
+            )
+            return [], []
 
 
 def parse_model_reply(
@@ -563,7 +573,10 @@ def _checked_confidence(entry: dict[str, object]) -> float | None:
     confidence = entry.get("confidence", 0.0)
     if isinstance(confidence, bool) or not isinstance(confidence, (int, float)):
         return None
-    value = float(confidence)
+    try:
+        value = float(confidence)
+    except OverflowError:  # an integer too large for a float
+        return None
     if not 0.0 <= value <= 1.0:
         return None
     return value

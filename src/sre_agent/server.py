@@ -192,7 +192,13 @@ from .logging_config import get_logger
 from .memory import IncidentMemory, demo_incident_memory
 from .model_backend import DiagnosisBackend
 from .models import Incident, IncidentStatus
-from .policy import Decision, EnvironmentPolicy, Tier
+from .policy import (
+    Decision,
+    EnvironmentPolicy,
+    PolicyResult,
+    Tier,
+    classify_action,
+)
 from .reasoning import ReasoningLoop
 from .runbooks import (
     DemoWorkloadBackend,
@@ -711,6 +717,14 @@ def create_app(
                     detail="this approval has already been decided; "
                     "propose the action again for a new approval",
                 )
+            if incident.status is IncidentStatus.RESOLVED:
+                # The alert recovered while the proposal waited: a fix
+                # for an incident that is over must not run.
+                raise HTTPException(
+                    status_code=409,
+                    detail="this incident is resolved; the pending action "
+                    "no longer applies and nothing was run",
+                )
             try:
                 grant, allowed = approve_pending(
                     pending,
@@ -784,6 +798,17 @@ def create_app(
                     status_code=409,
                     detail="this approval has already been decided",
                 )
+            # A rejection is a human decision too: record it, with the
+            # rejecter's name, in the audit log like an approval.
+            audit.record_decision(
+                incident_id=pending.incident_id,
+                action=pending.action,
+                result=PolicyResult(
+                    decision=Decision.DENY,
+                    reason=f"rejected by {approver} (Tier 2)",
+                    action_class=classify_action(pending.action.runbook_id),
+                ),
+            )
             decisions[pending.id] = "rejected"
             incident_store.save_approval(pending, "rejected")
         return {
