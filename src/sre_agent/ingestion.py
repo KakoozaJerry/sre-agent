@@ -182,11 +182,21 @@ def fingerprint_for_labels(labels: dict[str, str]) -> str:
     return hashlib.sha256(canonical.encode("utf-8")).hexdigest()[:16]
 
 
+def _one_line(text: str) -> str:
+    """Collapse all whitespace, newlines included, to single spaces.
+
+    Alert text ends up in Markdown postmortems and model prompts; a
+    newline in it would let the alert sender start a section of
+    their own (a forged "approved by" line, a fake evidence entry).
+    """
+    return " ".join(text.split())
+
+
 def _title_for(alert_name: str, service: str, annotations: dict[str, str]) -> str:
     return (
-        annotations.get("summary")
-        or annotations.get("description")
-        or f"{alert_name} on {service}"
+        _one_line(annotations.get("summary") or "")
+        or _one_line(annotations.get("description") or "")
+        or _one_line(f"{alert_name} on {service}")
     )
 
 
@@ -456,6 +466,6 @@ class IncidentStore:
             # in a summary or description annotation are cleaned
             # before they reach the incident record (finding F-03).
             summary=redact_secrets(
-                f"{alert.alert_name} ({alert.severity}): {alert.title}"
+                _one_line(f"{alert.alert_name} ({alert.severity}): {alert.title}")
             ),
         )

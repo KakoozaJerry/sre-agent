@@ -185,3 +185,49 @@ def test_publish_jobs_wait_for_the_tests() -> None:
         start = text.index(f"\n  {job}:\n")
         header = text[start : text.index("steps:", start)]
         assert "    needs: test\n" in header, job
+
+
+# --- Review notes taken before merging: torn-line chain, log fields ---
+
+
+def test_chain_continues_from_last_readable_record(tmp_path: Path) -> None:
+    path = tmp_path / "audit.jsonl"
+    first = AuditLog(path)
+    kept = first.record_decision(
+        incident_id="i1",
+        action=_action(),
+        result=PolicyResult(decision=Decision.DENY, reason="r"),
+    )
+    with path.open("a", encoding="utf-8") as handle:
+        handle.write('{"id": "half-writ')
+    second = AuditLog(path)
+    record = second.record_decision(
+        incident_id="i2",
+        action=_action(),
+        result=PolicyResult(decision=Decision.DENY, reason="r"),
+    )
+    assert record.prev_hash == kept.record_hash
+    problems = verify_audit_file(path)
+    assert len(problems) == 1 and "unreadable" in problems[0]
+
+
+def test_log_service_namespace_and_level_are_redacted() -> None:
+    from sre_agent.tools import InMemoryLogsBackend, LogEntry
+
+    secret = "token=" + "abc123secret"
+    logs = InMemoryLogsBackend(
+        [
+            LogEntry(
+                timestamp=datetime.now(UTC),
+                service=f"checkout {secret}",
+                namespace=f"shop {secret}",
+                level=f"ERROR {secret}",
+                message="boom",
+            )
+        ]
+    )
+    entries = ToolLayer(logs=logs).search_logs(SearchLogsRequest()).entries
+    assert entries
+    assert "abc123secret" not in entries[0].service
+    assert "abc123secret" not in entries[0].namespace
+    assert "abc123secret" not in entries[0].level

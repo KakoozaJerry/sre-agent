@@ -490,24 +490,32 @@ class ReasoningLoop:
                         azure_result = None
                         azure_ev = None
 
-        claims, hypotheses = self._backend.reason(
-            BackendContext(
-                incident=incident,
-                evidence=list(gathered),
-                status_result=status_result,
-                status_ev=status_ev,
-                logs_result=logs_result,
-                logs_ev=logs_ev,
-                errors_result=errors_result,
-                errors_ev=errors_ev,
-                pods_result=pods_result,
-                pods_ev=pods_ev,
-                datadog_result=datadog_result,
-                datadog_ev=datadog_ev,
-                azure_result=azure_result,
-                azure_ev=azure_ev,
+        claims: list[DiagnosisClaim]
+        hypotheses: list[Hypothesis]
+        if budget_exhausted or core_failed:
+            # An unfinished plan supports no claims (see below), so
+            # the backend is not asked: on the model backend that
+            # would be a paid call whose answer is thrown away.
+            claims, hypotheses = [], []
+        else:
+            claims, hypotheses = self._backend.reason(
+                BackendContext(
+                    incident=incident,
+                    evidence=list(gathered),
+                    status_result=status_result,
+                    status_ev=status_ev,
+                    logs_result=logs_result,
+                    logs_ev=logs_ev,
+                    errors_result=errors_result,
+                    errors_ev=errors_ev,
+                    pods_result=pods_result,
+                    pods_ev=pods_ev,
+                    datadog_result=datadog_result,
+                    datadog_ev=datadog_ev,
+                    azure_result=azure_result,
+                    azure_ev=azure_ev,
+                )
             )
-        )
         # The same shaping for every backend: causes most
         # likely first, at most three of them.
         hypotheses = sorted(

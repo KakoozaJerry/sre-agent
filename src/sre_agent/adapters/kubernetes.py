@@ -94,7 +94,7 @@ def parse_kubernetes_pods(payload: dict[str, object]) -> list[PodStatus]:
                         # A negative count would fail PodStatus and
                         # lose the whole listing; clamp it.
                         restarts += max(0, int(entry.get("restartCount", 0)))
-                    except (TypeError, ValueError):
+                    except (TypeError, ValueError, OverflowError):
                         continue
         pods.append(
             PodStatus(
