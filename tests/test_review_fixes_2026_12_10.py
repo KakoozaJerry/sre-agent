@@ -175,7 +175,7 @@ def test_warning_entries_match_a_warn_search():
     assert _entry_matches(entry, SearchLogsRequest(level="WARNING"))
 
 
-# --- T4: an infinite restart count does not discard the pod list ---
+# --- T5: an infinite restart count does not discard the pod list ---
 
 
 def test_an_infinite_restart_count_does_not_discard_the_pods():
@@ -195,3 +195,53 @@ def test_an_infinite_restart_count_does_not_discard_the_pods():
         ]
     }
     assert [p.name for p in parse_kubernetes_pods(payload)] == ["p1"]
+
+
+def test_a_whitespace_only_summary_falls_back_to_a_real_title():
+    from sre_agent.ingestion import _title_for
+
+    assert _title_for("HighErrorRate", "checkout", {"summary": " \n\n "}) == (
+        "HighErrorRate on checkout"
+    )
+
+
+# --- T4: a NaN error value cannot hide a failing service ---
+
+
+def test_a_nan_error_value_does_not_make_a_service_look_healthy():
+    from datetime import UTC, datetime
+    from types import SimpleNamespace
+
+    from sre_agent.tools import MetricSample, MetricSeries, PrometheusServiceStatusBackend
+
+    def series(value):
+        return MetricSeries(
+            metric="m", samples=[MetricSample(timestamp=datetime.now(UTC), value=value)]
+        )
+
+    metrics = SimpleNamespace(
+        fetch=lambda q: [series(float("nan")), series(5.0)]
+        if "errors" in q
+        else [series(10.0)]
+    )
+    status = PrometheusServiceStatusBackend(metrics).get(  # type: ignore[arg-type]
+        Target(environment="demo", namespace="shop", service="checkout")
+    )
+    assert status is not None and status.status == "degraded"
+
+
+# --- T6: the Azure workspace id cannot change the request path ---
+
+
+def test_the_azure_workspace_id_is_fully_escaped(monkeypatch):
+    from sre_agent.adapters import azure
+
+    seen = {}
+
+    def fake_fetch(request, timeout):
+        seen["url"] = request.full_url
+        return {}
+
+    monkeypatch.setattr(azure, "fetch_json", fake_fetch)
+    azure.AzureLogAnalyticsBackend("../other", "t").fetch("Heartbeat")
+    assert "/workspaces/..%2Fother/query" in seen["url"]

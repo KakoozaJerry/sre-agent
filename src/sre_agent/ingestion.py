@@ -193,10 +193,10 @@ def _one_line(text: str) -> str:
 
 
 def _title_for(alert_name: str, service: str, annotations: dict[str, str]) -> str:
-    return _one_line(
-        annotations.get("summary")
-        or annotations.get("description")
-        or f"{alert_name} on {service}"
+    return (
+        _one_line(annotations.get("summary") or "")
+        or _one_line(annotations.get("description") or "")
+        or _one_line(f"{alert_name} on {service}")
     )
 
 
