@@ -469,6 +469,15 @@ def create_app(
                 "approver tokens must map a non-empty token to a "
                 "non-empty approver name"
             )
+        if token is not None and secrets.compare_digest(
+            approver_token.encode("utf-8"), token.encode("utf-8")
+        ):
+            # Otherwise anyone holding the shared API token could
+            # approve, and the audit log would name that approver.
+            raise ValueError(
+                "an approver token must differ from the API token: "
+                "the API token must not be able to approve"
+            )
     app = FastAPI(title="sre-agent")
 
     def require_token(

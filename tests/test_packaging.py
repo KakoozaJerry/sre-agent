@@ -53,6 +53,15 @@ def test_requires_python_matches_the_classifier_floor() -> None:
     assert project["requires-python"] == ">=3.11"
 
 
+def test_opentelemetry_guard_holds_below_1_46() -> None:
+    # FastAPI's telemetry uses the pre-1.46 opentelemetry log-helper
+    # signature; 1.46 changed it and every server route failed on a
+    # fresh install (found 2026-12-04). The guard in the base
+    # dependencies must stay until FastAPI catches up — dropping it
+    # silently breaks clean installs again.
+    assert "opentelemetry-api<1.46" in _project()["dependencies"]
+
+
 def test_distribution_name_is_the_chosen_sre_agent_cli() -> None:
     # Abraham chose ``sre-agent-cli`` on 2026-11-13, after
     # ``sre-agent`` was read back on PyPI as a different project

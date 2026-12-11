@@ -50,6 +50,7 @@ from pydantic import BaseModel, Field, field_validator
 
 from .logging_config import get_logger
 from .models import Evidence, Incident, IncidentStatus, Target
+from .tools import redact_secrets
 
 if TYPE_CHECKING:
     from .approvals import PendingAction
@@ -390,7 +391,10 @@ class IncidentStore:
                 f"incident store is full ({self._max_incidents} incidents); "
                 "new incident refused"
             )
-        incident = Incident(title=alert.title, target=alert.target)
+        # The title comes from the sender's annotations; clean it the
+        # same way tool output is cleaned before it is stored, shown
+        # or handed to a diagnosis backend.
+        incident = Incident(title=redact_secrets(alert.title), target=alert.target)
         # Ingestion hands the incident straight to triage: the agent
         # has started looking at it. This also makes a later
         # "resolved" alert a legal closing move.
@@ -448,5 +452,10 @@ class IncidentStore:
         return Evidence(
             kind="alert",
             query=f"webhook:{alert.source} fingerprint:{alert.fingerprint}",
-            summary=f"{alert.alert_name} ({alert.severity}): {alert.title}",
+            # Alert text is telemetry like any tool result: secrets
+            # in a summary or description annotation are cleaned
+            # before they reach the incident record (finding F-03).
+            summary=redact_secrets(
+                f"{alert.alert_name} ({alert.severity}): {alert.title}"
+            ),
         )
