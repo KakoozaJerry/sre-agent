@@ -175,6 +175,22 @@ of Phases 0–12. It is not the place for new work items.
   need a human (M1.1). *Done: both folders have an index;
   decision 0001 and the first postmortem (the November scoring
   runs).*
+- [x] **M4.7** An AWS test lab: one EC2 instance with k3s, the
+  checkout service, Prometheus, Alertmanager and the agent, five
+  injectable faults, a budget alarm and auto-stop, set up and torn
+  down with Terraform. *Done: `lab/aws/`, about $0.03 an hour on
+  t3.small (us-west-2 prices read 12 December 2026); its Terraform
+  and Kubernetes manifests are checked in CI. Not yet run in a real
+  AWS account.*
+- [ ] **M4.8** An Amazon Bedrock model client (`ModelClient` over
+  the Bedrock Runtime Converse API), opt-in like every model
+  backend, so a real model can be scored without a separate
+  provider account. Part of M4.1's choice.
+- [ ] **M4.9** Score real models on Bedrock and publish the
+  results: the same scenario suite per model, repeated runs, the
+  partial-results file kept, and each model's score next to its
+  measured token cost, so anyone can rerun the benchmark and check
+  the numbers.
 
 ### M5: Show the work
 

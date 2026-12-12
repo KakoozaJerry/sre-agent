@@ -1,0 +1,12 @@
+[Unit]
+Description=sre-agent lab: kubectl proxy as the read-only sre-agent account, on 127.0.0.1:8001
+After=k3s.service
+Requires=k3s.service
+
+[Service]
+ExecStart=/usr/local/bin/kubectl --kubeconfig /etc/sre-agent-lab/agent.kubeconfig proxy --address=127.0.0.1 --port=8001
+Restart=always
+RestartSec=3
+
+[Install]
+WantedBy=multi-user.target

@@ -1,0 +1,12 @@
+#!/bin/bash
+# First boot of the sre-agent lab instance: clone the repository and
+# run the lab's bootstrap script. Log: /var/log/sre-agent-lab-setup.log
+set -euo pipefail
+exec > >(tee -a /var/log/sre-agent-lab-setup.log) 2>&1
+export DEBIAN_FRONTEND=noninteractive
+apt-get update -y
+apt-get install -y --no-install-recommends git ca-certificates
+if [ ! -d /opt/sre-agent/.git ]; then
+  git clone --depth 1 --branch "${git_ref}" "${git_repo}" /opt/sre-agent
+fi
+AUTO_STOP_HOURS="${auto_stop_hours}" K3S_VERSION="${k3s_version}" bash /opt/sre-agent/lab/aws/scripts/bootstrap.sh

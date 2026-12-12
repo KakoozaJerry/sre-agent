@@ -1,0 +1,50 @@
+# The agent's Kubernetes identity in the lab: the sre-agent service
+# account in the shop namespace. kubectl proxy on the instance signs
+# in as this account, and the agent reaches the cluster only through
+# that proxy.
+#
+# Read-only by default: sre-agent-read can list pods and read
+# deployments in shop, nothing else, nowhere else. The write role
+# (sre-agent-fix) lives in agent-fix-binding.yaml and is bound only
+# when you turn fixes on with `lab.sh enable-fixes`.
+apiVersion: v1
+kind: ServiceAccount
+metadata:
+  name: sre-agent
+  namespace: shop
+---
+apiVersion: v1
+kind: Secret
+metadata:
+  name: sre-agent-token
+  namespace: shop
+  annotations:
+    kubernetes.io/service-account.name: sre-agent
+type: kubernetes.io/service-account-token
+---
+apiVersion: rbac.authorization.k8s.io/v1
+kind: Role
+metadata:
+  name: sre-agent-read
+  namespace: shop
+rules:
+  - apiGroups: [""]
+    resources: ["pods"]
+    verbs: ["get", "list", "watch"]
+  - apiGroups: ["apps"]
+    resources: ["deployments"]
+    verbs: ["get", "list", "watch"]
+---
+apiVersion: rbac.authorization.k8s.io/v1
+kind: RoleBinding
+metadata:
+  name: sre-agent-read
+  namespace: shop
+roleRef:
+  apiGroup: rbac.authorization.k8s.io
+  kind: Role
+  name: sre-agent-read
+subjects:
+  - kind: ServiceAccount
+    name: sre-agent
+    namespace: shop

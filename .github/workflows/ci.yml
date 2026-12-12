@@ -85,3 +85,39 @@ jobs:
           kubectl proxy --address=127.0.0.1 --port=8001 &
           sleep 3
           pytest -q tests/test_kind_cluster.py -rs
+      - name: AWS lab manifests on the same cluster
+        # lab/aws runs these on k3s; here they must apply and roll out
+        # on a real cluster too. The demo's shop namespace goes first,
+        # since the lab's checkout differs from it.
+        run: |
+          kubectl delete namespace shop --wait=true
+          kubectl apply -f lab/aws/k8s/checkout.yaml
+          kubectl -n shop create configmap checkout-app \
+            --from-file=app.py=demo/sample_service/app.py
+          kubectl apply -f lab/aws/k8s/agent-rbac.yaml
+          kubectl apply -f lab/aws/k8s/monitoring.yaml
+          kubectl apply --dry-run=server -f lab/aws/k8s/agent-fix-binding.yaml
+          kubectl -n shop rollout status deployment/checkout --timeout=180s
+          kubectl -n shop rollout status deployment/loadgen --timeout=180s
+          kubectl -n monitoring rollout status deployment/prometheus --timeout=180s
+          kubectl -n monitoring rollout status deployment/alertmanager --timeout=180s
+
+  lab-terraform:
+    # The AWS lab's Terraform must be formatted and valid. Nothing is
+    # planned or applied: CI has no AWS account.
+    name: AWS lab Terraform (fmt and validate)
+    runs-on: ubuntu-latest
+    defaults:
+      run:
+        working-directory: lab/aws/terraform
+    steps:
+      - uses: actions/checkout@v4
+      - uses: hashicorp/setup-terraform@v3
+        with:
+          terraform_wrapper: false
+      - name: Format
+        run: terraform fmt -check -recursive -diff
+      - name: Init (no backend, no credentials)
+        run: terraform init -backend=false -input=false
+      - name: Validate
+        run: terraform validate
