@@ -132,6 +132,31 @@ approver token, recorded as `lab-approver`. Enabling or disabling
 fixes restarts the agent, and incidents live in memory, so earlier
 incidents are lost.
 
+## Score a real model on Bedrock (optional)
+
+The repository ships an opt-in Amazon Bedrock model client, so you
+can score a real model with the lab's own AWS identity and no other
+provider account. Set `enable_bedrock = true` in
+`terraform.tfvars` and run `terraform apply`: that adds invoke-only
+Bedrock rights to the instance role. Turn on access to the model in
+the Bedrock console if your account asks for it. Then, on the
+instance:
+
+```sh
+sudo /opt/sre-agent/.venv/bin/pip install -e "/opt/sre-agent[bedrock]"
+cd /opt/sre-agent
+sudo .venv/bin/sre-agent check bedrock --model-id <model-id> --region <lab region> \
+  --input-price <USD per 1M input tokens> --output-price <USD per 1M output tokens>
+```
+
+The run scores the model on the 18 chaos scenarios, the regression
+gate and the injection set, prints the tokens Bedrock reported and
+the cost at the prices you gave, and writes each step to
+`evaluation/runs/` as it goes. It is billed as Bedrock on-demand
+usage on top of the lab's own cost. The operator guide's section
+"Score a real model on Amazon Bedrock" has every flag. You can run
+the same command from your laptop with your own credentials instead.
+
 ## Tear it down
 
 ```sh
@@ -153,9 +178,10 @@ costs about $1.60 a month for its disk.
 - Roll back a Kubernetes deployment (refused by design); it can
   restart and scale, after approval.
 - Keep incidents across a restart (they are held in memory).
-- Use a real language model: there is no Bedrock (or other) model
-  client yet. `enable_bedrock = true` only grants the instance
-  invoke-only Bedrock permissions for when one exists. See ROADMAP.md.
+- Diagnose live incidents with a real language model: the lab's
+  agent uses the deterministic backend. A Bedrock model can be
+  *scored* from the instance (below), but the server does not run
+  one.
 
 ## Security notes
 

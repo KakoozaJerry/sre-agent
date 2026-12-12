@@ -322,6 +322,7 @@ def test_docs_state_the_model_backend_is_off_by_default():
     readme = (REPO_ROOT / "README.md").read_text(encoding="utf-8")
     assert "off by default" in operator
     assert "deterministic" in operator
-    assert "no real model client" in operator
+    assert "check bedrock" in operator
+    assert "no model is recommended" in operator
     assert "language-model backend" in readme
     assert "off by default" in readme

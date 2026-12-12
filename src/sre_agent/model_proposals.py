@@ -51,9 +51,10 @@ reply shape:
   was ever built, exactly as the server's proposal route refuses
   an unbuildable proposal before the policy engine is asked.
 
-Like the diagnosis backend, this is off by default and ships no
-real model client: it exists only where an operator builds a
-proposer around their own client and calls it in their own code.
+Like the diagnosis backend, this is off by default: it exists
+only where an operator builds a proposer around their own client
+(the Bedrock client in ``bedrock_client.py`` included) and calls
+it in their own code.
 No setting, flag or shipped wiring calls it. And no score is
 published for model proposals yet — that is Phase 9's last item.
 """

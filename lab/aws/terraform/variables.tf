@@ -69,7 +69,7 @@ variable "create_budget" {
 }
 
 variable "enable_bedrock" {
-  description = "Let the instance call Amazon Bedrock models (invoke only). Off by default: the agent has no Bedrock client yet."
+  description = "Let the instance call Amazon Bedrock models (invoke only), to score a model with sre-agent check bedrock. Off by default."
   type        = bool
   default     = false
 }

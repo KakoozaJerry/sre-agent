@@ -481,7 +481,8 @@ class ModelClient(Protocol):
 
     Text in, text out. The operator supplies the client — and
     with it the provider, the model and the key — in their own
-    code. This repository ships no client.
+    code. The one client shipped here is the opt-in Amazon
+    Bedrock client in ``bedrock_client.py``, used for scoring.
     """
 
     def complete(self, prompt: str) -> str:

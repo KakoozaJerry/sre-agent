@@ -16,6 +16,7 @@ terminal:
     sre-agent check proposal
     sre-agent check tier3
     sre-agent check security
+    sre-agent check bedrock --model-id ID [--region REGION] [...]
     sre-agent --version
 
 The demo commands and the scored checks also answer to their
@@ -126,6 +127,18 @@ It is advice only — it runs nothing, proposes nothing through
 the policy engine, and approves nothing. Memory is not wired
 into the live server or the reasoning loop yet.
 
+``check bedrock`` (alias ``bedrock-check``) scores one real
+Amazon Bedrock model (see bedrock_client.py): the chaos suite,
+the regression gate and the injection set, run with a
+language-model backend over that model, exactly as
+``score_backend`` scores any backend. It is the one command that
+calls a paid service, so it runs only when typed on purpose,
+with your own AWS credentials (boto3's usual chain) and the
+``bedrock`` extra installed. Each finished step and each model
+call's token counts are appended to a JSON-lines file as they
+happen, so a run that dies leaves evidence. It exits 1 unless
+the model passes all the gates.
+
 ``adapters-demo`` runs the three read adapters locally on
 seeded demo data (see the adapters package): the Kubernetes pod listing
 for the demo checkout workload, a Datadog metrics query, and an
@@ -149,6 +162,7 @@ authentication). It exits 1 when any probe fails.
 from __future__ import annotations
 
 import json
+import math
 import os
 import sys
 import urllib.error
@@ -163,6 +177,13 @@ from .adapters import AdaptersDemoReport, demo_adapters
 from .approvals import ApprovalError, approve_pending, create_pending, execute_approved
 from .audit import AuditLog, evaluate_and_audit
 from .backend_url import validate_backend_url
+from .bedrock_client import (
+    BedrockScoreRun,
+    BedrockUnavailable,
+    default_partial_path,
+    resolve_settings,
+    score_bedrock_model,
+)
 from .evaluation import EvaluationReport, run_evaluation
 from .injection import InjectionReport, run_injection_suite
 from .memory import MemoryReport, demo_memory
@@ -255,6 +276,22 @@ USAGE = """Usage:
                                          probes cannot prove away are
                                          printed (exit 1 if any probe
                                          fails)
+  sre-agent check bedrock --model-id ID [--region REGION]
+        [--partial PATH] [--baseline PATH] [--max-tokens N]
+        [--input-price USD --output-price USD]
+                                         Score one Amazon Bedrock model on
+                                         the chaos suite, the regression
+                                         gate and the injection set. Calls
+                                         Bedrock with your AWS credentials
+                                         and is billed to your account.
+                                         Needs: pip install
+                                         "sre-agent-cli[bedrock]". Model id
+                                         and region may also come from
+                                         SRE_AGENT_BEDROCK_MODEL_ID and
+                                         SRE_AGENT_BEDROCK_REGION (or
+                                         AWS_REGION). Prices are USD per
+                                         million tokens, for the cost line.
+                                         Exit 1 unless every gate passes
   sre-agent demo diagnose                Same as: diagnose
   sre-agent demo approve --by NAME       Same as: approve-demo --by NAME
   sre-agent demo postmortem              Same as: postmortem-demo
@@ -564,6 +601,96 @@ def run_demo_approval(
     return 0
 
 
+_BEDROCK_VALUE_FLAGS = (
+    "--model-id",
+    "--region",
+    "--partial",
+    "--baseline",
+    "--max-tokens",
+    "--input-price",
+    "--output-price",
+)
+
+
+def _parse_bedrock_args(args: list[str]) -> dict[str, str]:
+    """Parse ``check bedrock``'s flags; every one takes a value."""
+    parsed: dict[str, str] = {}
+    i = 0
+    while i < len(args):
+        arg = args[i]
+        flag, value = arg, None
+        if "=" in arg:
+            flag, value = arg.split("=", 1)
+        if flag not in _BEDROCK_VALUE_FLAGS:
+            raise CliError(f"check bedrock does not take {arg!r}")
+        if value is None:
+            if i + 1 >= len(args):
+                raise CliError(f"{flag} needs a value after it")
+            value = args[i + 1]
+            i += 2
+        else:
+            i += 1
+        parsed[flag[2:]] = value
+    return parsed
+
+
+def _positive_number(name: str, raw: str | None, *, whole: bool = False) -> float | None:
+    if raw is None:
+        return None
+    try:
+        value = int(raw) if whole else float(raw)
+    except ValueError as exc:
+        kind = "a whole number" if whole else "a number"
+        raise CliError(f"--{name} needs {kind}") from exc
+    if not math.isfinite(value) or value < 0 or (whole and value < 1):
+        raise CliError(f"--{name} must be {'at least 1' if whole else '0 or more'}")
+    return value
+
+
+def run_bedrock_check(
+    args: list[str],
+    *,
+    score: Callable[..., BedrockScoreRun] | None = None,
+) -> int:
+    """Score one Bedrock model and print its scores and token use."""
+    opts = _parse_bedrock_args(args)
+    try:
+        model_id, region = resolve_settings(opts.get("model-id"), opts.get("region"))
+    except BedrockUnavailable as exc:
+        raise CliError(str(exc)) from exc
+    max_tokens = _positive_number("max-tokens", opts.get("max-tokens"), whole=True)
+    input_price = _positive_number("input-price", opts.get("input-price"))
+    output_price = _positive_number("output-price", opts.get("output-price"))
+    if (input_price is None) != (output_price is None):
+        raise CliError("--input-price and --output-price go together: give both or neither")
+    baseline_path = Path(opts.get("baseline", str(DEFAULT_BASELINE_PATH)))
+    try:
+        baseline = load_baseline(baseline_path)
+    except (OSError, ValueError) as exc:
+        raise CliError(f"the baseline file at {baseline_path} could not be read: {exc}") from exc
+    partial_path = Path(opts["partial"]) if "partial" in opts else default_partial_path(model_id)
+    print(
+        f"Scoring Bedrock model {model_id} in {region}. This calls Bedrock with "
+        "your AWS credentials and is billed to your AWS account."
+    )
+    print(f"Each finished step is written to {partial_path} as it happens.")
+    run = score if score is not None else score_bedrock_model
+    try:
+        result = run(
+            model_id,
+            region,
+            baseline,
+            partial_path=partial_path,
+            max_tokens=int(max_tokens) if max_tokens is not None else 1024,
+            input_price_per_mtok=input_price,
+            output_price_per_mtok=output_price,
+        )
+    except BedrockUnavailable as exc:
+        raise CliError(str(exc)) from exc
+    print(result.render_text())
+    return 0 if result.scores.passes_all_gates else 1
+
+
 def _parse_regression_args(args: list[str]) -> tuple[Path, bool]:
     """Parse regression-check's flags: --baseline PATH, --update-baseline."""
     baseline_path = DEFAULT_BASELINE_PATH
@@ -663,6 +790,8 @@ CHECK_COMMANDS: dict[str, str] = {
     "tier3-check": "tier3-check",
     "security": "security-check",
     "security-check": "security-check",
+    "bedrock": "bedrock-check",
+    "bedrock-check": "bedrock-check",
 }
 
 
@@ -704,6 +833,7 @@ def main(
     run_demo_memory: Callable[[], MemoryReport] | None = None,
     run_demo_adapters: Callable[[], AdaptersDemoReport] | None = None,
     run_security: Callable[[], SecurityReport] | None = None,
+    score_bedrock: Callable[..., BedrockScoreRun] | None = None,
 ) -> int:
     """Run one CLI command. Returns the process exit code."""
     args = list(sys.argv[1:] if argv is None else argv)
@@ -798,6 +928,8 @@ def main(
             if security_report.passed_count != security_report.total:
                 return 1
             return 0
+        if command == "bedrock-check":
+            return run_bedrock_check(rest, score=score_bedrock)
         if command == "regression-check":
             baseline_path, update_baseline = _parse_regression_args(rest)
             return run_regression_check(
