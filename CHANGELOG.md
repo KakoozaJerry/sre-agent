@@ -26,6 +26,7 @@ there is one.
 - **The Compose Prometheus scrapes the agent** and keeps four recording rules about it (`demo/prometheus/agent.yml`) (M3.5).
 - **A Kubernetes runbook backend, Tier 2 only** (`kubernetes_runbooks.py`): restart (a rollout restart) and scale (the `scale` subresource) on a real Deployment; rollback is refused; the server will not start it with any Tier 3 grant (ROADMAP M4.4). A kind-cluster CI job runs it and the read adapter against a real throwaway cluster (M4.3).
 - **Partial results for scoring runs**: `score_backend(..., partial_path=...)` appends each finished step as a JSON line, so a run that dies leaves evidence (M4.2).
+- **`docs/case-study.md`** and **`docs/resume-bullets.md`**, every number tied to the command that prints it (ROADMAP M5.1, M5.3).
 - **`docs/postmortems/`** with its first postmortem (the November real-model scoring runs), and an index for `docs/decisions/` (M4.6).
 - **A bigger scored scenario suite (Phase 12).** The chaos
   suite grew from 5 to 18 scenarios, each with its own

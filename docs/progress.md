@@ -4,6 +4,12 @@ What has been built, what changed, and what is next. Newest first. Kept delibera
 
 > **Folded on 12 December 2026.** About 515 hourly verification and bookkeeping entries (no code change in them) are folded below to one line per day, because this file had grown past 1.2 MB. Every original entry is kept in the git history: [docs/progress.md at 8a82e3c](https://github.com/KakoozaJerry/sre-agent/blob/8a82e3c6cf048d13551eff0d1b3808c312087fcf/docs/progress.md). New work is tracked in [ROADMAP.md](../ROADMAP.md), and each pull request body is its own record.
 
+## 12 December 2026 — roadmap M5: show the work
+
+- A two-page case study (`docs/case-study.md`) tells the story for a reader who has never seen the project: the problem, the safety model, the review loop, the measured scores and what is not proven yet.
+- Resume and interview bullets (`docs/resume-bullets.md`) use only measured numbers, each with the command that prints it, and list what must not be claimed yet (no real-model score, no outside users).
+- M5.2, the white paper and terminal recording refresh, waits for the v0.3.0 release. Nothing was merged.
+
 ## 12 December 2026 — roadmap M4: proof beyond seeded data
 
 - A scoring run can now write each finished step to a file as it goes (`score_backend(..., partial_path=...)`), so a run that dies part-way, like the November Gemini runs, leaves what it finished on disk. The lines carry scores and ids only.
