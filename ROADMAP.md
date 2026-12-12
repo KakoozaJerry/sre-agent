@@ -154,14 +154,14 @@ of Phases 0–12. It is not the place for new work items.
   as it goes, so a run that dies (16 November) leaves evidence.
   *Done: `score_backend(..., partial_path=...)` appends one JSON
   line per finished step (scores and ids only).*
-- [ ] **M4.3** A kind-cluster job in CI that runs the Kubernetes
-  read adapter against real pods. *Built: the `kind` job in
-  `ci.yml` and `tests/test_kind_cluster.py`; ticked once the job
-  passes on GitHub.*
-- [ ] **M4.4** A Kubernetes runbook backend (restart and scale,
-  Tier 2 only) tested in that kind job. *Built:
-  `kubernetes_runbooks.py`, tested against a fake API server;
-  ticked once the kind job passes.*
+- [x] **M4.3** A kind-cluster job in CI that runs the Kubernetes
+  read adapter against real pods. *Done: the `kind` job in
+  `ci.yml` runs `tests/test_kind_cluster.py`; 3 passed on its
+  first run (PR #22).*
+- [x] **M4.4** A Kubernetes runbook backend (restart and scale,
+  Tier 2 only) tested in that kind job. *Done:
+  `kubernetes_runbooks.py`, tested against a fake API server and
+  in the kind job (real scale and rollout restart).*
 - [ ] **M4.5** An Azure Monitor KQL test against a recorded real
   workspace reply.
 - [x] **M4.6** Start `docs/decisions/` and `docs/postmortems/`,
