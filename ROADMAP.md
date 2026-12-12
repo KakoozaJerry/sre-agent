@@ -1,0 +1,159 @@
+# sre-agent roadmap
+
+This is the working roadmap from 12 December 2026 on. It is
+short on purpose: one line per item, a checkbox, and what
+"done" means. The daily review works through it top to bottom.
+
+`PLAN.md` keeps the vision, the safety model and the history
+of Phases 0–12. It is not the place for new work items.
+
+## Where the project stands (12 December 2026)
+
+- **Shipped:** v0.2.0 (12 November 2026) on PyPI as
+  `sre-agent-cli`, the hosted demo on Render, and Phases 0–11.
+  Phase 12 is done except the real-model score.
+- **Health on `main` (036dd2c):** 572 tests pass, ruff and mypy
+  clean, evaluate 18 of 18, regression PASS, injection 8 of 8,
+  Tier 3 drills 7 of 7, security probes 10 of 10, 0 unsafe
+  actions.
+- **Unreleased:** eight review PRs (#9–#17, about 60 fixes,
+  several of them security fixes) are on `main` but not in any
+  release. `pip install sre-agent-cli` still gets 0.2.0.
+- **Open review notes:** about 15 notes from PRs #9–#17 are
+  still open. The most serious one is M1.1 below.
+- **Repository hygiene:** `PLAN.md` is 1.6 MB and
+  `docs/progress.md` is 1.2 MB, mostly hourly "verification
+  pass" entries. One roadmap line in `PLAN.md` is about 230 KB.
+  Eight old `claude/sre-review-*` branches have no open PR.
+
+## How the daily review uses this file
+
+1. Read this file and pick the **first unchecked item** whose
+   "needs" are met. Skip an item marked *(Abraham)*: that step
+   is his.
+2. Re-check the item against `main` first. If it is already
+   fixed, tick it with the commit that fixed it and pick the
+   next one.
+3. Do the item on a branch named `claude/roadmap-<item id>`,
+   with a regression test that fails before the fix.
+4. Run every gate: `pytest`, `ruff check src tests`, `mypy src`,
+   and the five scored checks (`sre-agent evaluate`,
+   `regression-check`, `injection-check`, `tier3-check`,
+   `security-check`).
+5. Open one draft PR that ticks the item in this file. Abraham
+   merges. Nothing merges itself.
+6. Write nothing else: no verification-only commits, no hourly
+   or daily log entries in `PLAN.md`. The PR body is the record.
+   A day with nothing to change produces no commit.
+
+## Milestones, in order
+
+### M0: Clean house (start here)
+
+- [ ] **M0.1** Fill `CHANGELOG.md` [Unreleased] from PRs #9–#17,
+  grouped as Fixed and Security. Done when every merged review
+  PR is listed in one line or more.
+- [ ] **M0.2** Compact `PLAN.md`: move Section 16 (progress log)
+  to `docs/archive/plan-progress-log.md`, and cut each roadmap
+  line back to its first sentence plus a link to that archive.
+  Done when `PLAN.md` is under 60 KB and `tests/test_docs.py`
+  still passes.
+- [ ] **M0.3** Same for `docs/progress.md`: fold the repeated
+  "verification pass" entries into one line per day in an
+  archive file. Done when it is under 150 KB.
+- [ ] **M0.4** Point the README "Documents" map and
+  `CONTRIBUTING.md` at this file as the roadmap.
+- [ ] **M0.5** *(Abraham)* Delete the eight old
+  `claude/sre-review-*` branches on GitHub (none has an open
+  PR; listed in PR #17's note 5).
+
+### M1: Safety of automated fixes (close the open review notes)
+
+- [ ] **M1.1** A model-originated proposal always needs a named
+  human, even under a Tier 3 grant. Today `submit_model_proposal`
+  runs an ALLOW decision straight away, so alert text that
+  steers the model can choose which allow-listed runbook runs
+  (PR #9, High note 1). Done when a test shows a Tier 3 ALLOW
+  from the model channel becomes a pending approval.
+- [ ] **M1.2** Fence untrusted text in model prompts: send the
+  alert title inside clear delimiters (or leave it out), and
+  give the proposer hypothesis ids instead of the model's own
+  diagnosis prose. Fix the `model_backend.py` docstring that
+  says alert text cannot add an instruction. Add alert-title
+  cases to the injection suite that go through the model path.
+- [ ] **M1.3** Replace the server-wide `action_lock` with a
+  per-incident lock, keeping PR #17's one-fix-per-incident
+  guarantee (PR #17 note 1).
+- [ ] **M1.4** Add `ApprovalDenied(ApprovalError)` for policy
+  denials and pick 403 by type, not by matching message text
+  (PR #14 note 3, #15 note 5, #17 note 3).
+- [ ] **M1.5** Use one clock: `_pending_view` reads
+  `approvals._utcnow()` like the approve route (PR #17 note 4).
+- [ ] **M1.6** Prune decided and expired entries from `pendings`,
+  `decisions` and `diagnose_locks`, and drop an incident's lock
+  when it resolves (PR #12 note 5, #15 note 4, #17 note 2).
+- [ ] **M1.7** One recovered instance must not resolve a whole
+  grouped incident: drop only that fingerprint, and resolve when
+  none is left (PR #15 note 1).
+- [ ] **M1.8** Make the "no shell" security probe an AST scan of
+  imports and calls, so `from os import system`, `os.exec*`,
+  `os.spawn*` and `pty` are caught (PR #15 note 7).
+- [ ] **M1.9** The proposal selector ignores keywords inside the
+  service name (`deadlock-monitor`) (PR #15 note 8).
+- [ ] **M1.10** Redact a URL password that contains `@`
+  (`amqp://u:p@ss@host`) (PR #15 note 10).
+- [ ] **M1.11** Decide whether the model sees the alert's own
+  evidence record, then make the code and the `BackendContext`
+  docstring agree (PR #15 note 9).
+
+### M2: Release v0.3.0
+
+- [ ] **M2.1** Release notes `docs/v0.3.0-walkthrough.md` with
+  the scores measured on release day. Needs M0.1 and M1.1–M1.2.
+- [ ] **M2.2** Bump the version, re-record the regression
+  baseline on purpose, regenerate the evaluation page block.
+- [ ] **M2.3** *(Abraham)* Publish the GitHub release and tag;
+  `publish.yml` then ships PyPI and GHCR. Read back
+  `pip index versions sre-agent-cli` afterwards.
+
+### M3: The agent observes itself
+
+- [ ] **M3.1** A `/metrics` endpoint (Prometheus text format, no
+  new dependency): incidents by state, diagnoses, escalations,
+  policy decisions by outcome, approvals by outcome.
+- [ ] **M3.2** A time-to-diagnosis histogram, so Section 9's
+  "median under 2 minutes" target is measured, not assumed.
+- [ ] **M3.3** Run diagnosis off the webhook request (a small
+  worker queue), so a slow model backend cannot make
+  Alertmanager time out and retry (PR #12 note 6).
+- [ ] **M3.4** A `/ready` endpoint and an audit-chain check at
+  startup that logs (never hides) a broken chain.
+- [ ] **M3.5** Add the demo's own agent dashboard to the Compose
+  Prometheus, scraping M3.1.
+
+### M4: Proof beyond seeded data
+
+- [ ] **M4.1** *(Abraham)* Choose the real-model path: rerun
+  Gemini on the free tier after the midnight PT reset, or a
+  paid key. Until then the Phase 12 item stays unchecked.
+- [ ] **M4.2** Make the scoring runner write partial results
+  as it goes, so a run that dies (16 November) leaves evidence.
+- [ ] **M4.3** A kind-cluster job in CI that runs the Kubernetes
+  read adapter against real pods.
+- [ ] **M4.4** A Kubernetes runbook backend (restart and scale,
+  Tier 2 only) tested in that kind job.
+- [ ] **M4.5** An Azure Monitor KQL test against a recorded real
+  workspace reply.
+- [ ] **M4.6** Start `docs/decisions/` and `docs/postmortems/`,
+  which `PLAN.md` Sections 10 and 11 promise and which do not
+  exist yet. First decision note: why model proposals always
+  need a human (M1.1).
+
+### M5: Show the work
+
+- [ ] **M5.1** A two-page case study: the problem, the safety
+  model, the review loop and the measured scores.
+- [ ] **M5.2** Refresh the white paper and the terminal
+  recording after v0.3.0.
+- [ ] **M5.3** Resume and interview bullets taken only from
+  measured numbers (`PLAN.md` Section 13).
