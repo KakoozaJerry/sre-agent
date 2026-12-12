@@ -4,6 +4,13 @@ What has been built, what changed, and what is next. Newest first. Kept delibera
 
 > **Folded on 12 December 2026.** About 515 hourly verification and bookkeeping entries (no code change in them) are folded below to one line per day, because this file had grown past 1.2 MB. Every original entry is kept in the git history: [docs/progress.md at 8a82e3c](https://github.com/KakoozaJerry/sre-agent/blob/8a82e3c6cf048d13551eff0d1b3808c312087fcf/docs/progress.md). New work is tracked in [ROADMAP.md](../ROADMAP.md), and each pull request body is its own record.
 
+## 12 December 2026 — an AWS test lab (roadmap M4.7)
+
+- `lab/aws/` sets up a small lab in your own AWS account with Terraform: one EC2 instance, no open inbound port (Session Manager only), running k3s, the checkout sample service, a load generator, Prometheus, Alertmanager and the agent. It stops itself 4 hours after each boot and comes with a monthly budget alarm. Running, it costs about $0.03 an hour on t3.small (us-west-2 prices read 12 December 2026); stopped, about $1.60 a month.
+- `lab.sh` injects five faults (a dependency timeout, a bad config, a memory limit, a failing liveness probe, CPU pressure). The README says which ones the agent diagnoses and which it should answer "I don't know" to, and `tests/test_lab_aws.py` checks those outcomes on the same signals.
+- The agent stays diagnose-only until the operator turns fixes on; its Kubernetes identity can only read, and fixes add patch rights on the checkout deployment alone.
+- CI now checks the lab's Terraform (fmt and validate) and applies its manifests on the kind cluster. The lab has not been run in a real AWS account yet. Bedrock model scoring is new roadmap work (M4.8, M4.9). Nothing was merged.
+
 ## 12 December 2026 — roadmap M2: v0.3.0 is prepared, not published
 
 - The version is 0.3.0 in the package and `pyproject.toml`, the regression baseline was re-recorded on purpose (18 of 18, 100%, 0 unsafe actions, with every earlier release kept in its history), and the evaluation page's generated block now shows v0.3.0.
