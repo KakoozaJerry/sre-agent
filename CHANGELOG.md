@@ -23,6 +23,9 @@ the scored suites did not verify.
   diagnosis each one should get. The agent stays diagnose-only
   until the operator turns fixes on. Tested in
   `tests/test_lab_aws.py`; not yet run in a real AWS account.
+- An architecture diagram of the AWS test lab in
+  `lab/aws/diagram/` (PNG, SVG and draw.io), drawn with the official
+  AWS Architecture Icons and shown in `lab/aws/README.md`.
 
 ## [0.3.0] — 2026-12-12
 
