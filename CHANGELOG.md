@@ -14,9 +14,96 @@ the scored suites did not verify.
 
 ## [Unreleased]
 
-Nothing yet. Work in progress lives in
-[docs/progress.md](docs/progress.md), not here — this file
-records releases, not intentions.
+Merged to `main` since 0.2.0 and not yet in a release. Each
+line names the pull request that carries its test where
+there is one.
+
+### Added
+
+- **A bigger scored scenario suite (Phase 12).** The chaos
+  suite grew from 5 to 18 scenarios, each with its own
+  expected top cause, and the specific cause is scored in
+  every one.
+- **A scored proposal-selection suite** (`sre-agent check
+  proposal`), which measures which fix a diagnosis points to,
+  including the cases where the right answer is to escalate
+  (#6, #7).
+- **The Compose demo reads its own live Prometheus**, so the
+  diagnosis is of the fault `demo/inject_fault.sh` injected.
+- **Grouped CLI names** (`sre-agent demo ...`, `sre-agent check
+  ...`), with the old names kept as aliases; the adapters and
+  the security review split into packages, with no behaviour
+  change.
+- **`ROADMAP.md`**, the working roadmap the daily review
+  follows (#18).
+
+### Fixed
+
+- Two concurrent approvals, or an approval racing a
+  rejection, no longer run one action twice (#9).
+- Two approved fixes for one incident no longer both run when
+  approved at the same moment (#17).
+- Two simultaneous Tier 3 proposals no longer run twice (#11).
+- Grouped alerts that race no longer diagnose one incident
+  twice (#12).
+- A failing core evidence source (for example Prometheus down)
+  escalates the incident instead of leaving it stuck in triage
+  (#11).
+- Approvals are refused once the incident has resolved, and
+  an unfinished evidence plan no longer calls the diagnosis
+  backend (#12, #15).
+- A reused fingerprint no longer crosses targets, and a
+  resolve under a different group key no longer leaves the
+  group pointing at a closed incident (#9, #10).
+- The default in-memory store is locked, so concurrent alerts
+  for one group open one incident (#10).
+- Empty `service`, `namespace` or `environment` values answer
+  422 instead of 500 (#10).
+- One bad value (`inf`, `NaN`, a huge timestamp or count) in a
+  Prometheus, Datadog or Kubernetes reply no longer discards
+  the whole reply (#10, #15).
+- Live service status reads only the target service's own
+  metrics (#14).
+- Log timestamps with no time zone are read as UTC, and
+  `WARNING` matches a WARN search (#14, #15).
+- A deeply nested or overflowing model reply is refused like
+  any other malformed reply, instead of stranding the incident
+  (#9, #15).
+- The audit chain survives concurrent writers, a failed write
+  and a torn last line (#9, #10, #14).
+- The regression baseline is written atomically (#10).
+- CLI errors (bad port, non-UTF-8 reply) print a message, not
+  a traceback (#9, #10).
+
+### Security
+
+- Redirects are refused on every live backend call, so a
+  credential header can no longer follow a redirect to another
+  host; replies are capped at 10 MB (#9).
+- Tokens are compared as bytes in constant time, so a non-ASCII
+  header no longer gives an unauthenticated 500 (#9).
+- The server refuses to start when an approver token reuses the
+  API token's value (#13).
+- Rejections are written to the audit log (#15).
+- Secret cleaning now covers quoted JSON keys, cloud key names,
+  Azure `AccountKey` values, URL passwords with an empty user or
+  a `/`, alert text, and every field of a service status (#8,
+  #13, #14, #15).
+- Alert text has its whitespace collapsed, so an alert can no
+  longer forge a section in a postmortem or a line in a model
+  prompt (#15).
+- Backend addresses with a query string, fragment or invalid
+  port are refused, and errors no longer echo a password (#9,
+  #10).
+- The Azure KQL guard refuses any management command (a
+  statement or pipe stage that starts with a dot) (#10).
+- A Kubernetes label selector can no longer be rewritten through
+  the service name, and an Azure workspace id can no longer
+  change the request path (#10, #15).
+- `Incident.target` is frozen, which enforces the pinned-target
+  rule in code (#9).
+- CI runs with a read-only token, and the publish workflow runs
+  the tests before it publishes (#9, #14).
 
 ## [0.2.0] — 2026-11-12
 
