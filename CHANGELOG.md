@@ -16,6 +16,18 @@ the scored suites did not verify.
 
 ### Added
 
+- **An Amazon Bedrock model client** (`bedrock_client.py`, ROADMAP
+  M4.8): a `ModelClient` over the Bedrock Runtime Converse API,
+  opt-in, using boto3's usual credential chain, with throttling
+  retried under exponential backoff and each call's token counts
+  recorded. `sre-agent check bedrock --model-id ID --region REGION`
+  scores one model on the chaos suite, the regression gate and the
+  injection set, writes every step and every call's token counts
+  to a JSON-lines file as it goes, and prints the cost at the
+  prices you pass. boto3 is the new `bedrock` extra:
+  `pip install "sre-agent-cli[bedrock]"`. Tested against a fake
+  Bedrock only; no real model has been scored yet (M4.9).
+
 - An AWS test lab in `lab/aws/`: Terraform for one EC2 instance
   (no inbound ports, Session Manager access, IMDSv2, budget alarm,
   auto-stop) running k3s, the checkout service, Prometheus,

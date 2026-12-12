@@ -48,7 +48,7 @@ The agent is never given free rein. It cannot run arbitrary commands, it can onl
 
 ## Status
 
-**Current version:** 0.3.0 in this repository (PyPI has 0.2.0 until the 0.3.0 release is published). Phases 0–12 are complete; the work now follows [ROADMAP.md](ROADMAP.md).
+**Current version:** 0.3.0, released 12 December 2026 on GitHub, PyPI and GHCR. Phases 0–12 are complete; the work now follows [ROADMAP.md](ROADMAP.md).
 **What works today:** alert ingestion, evidence-cited diagnosis in the server, human-approved fixes, the Tier 3 demo grant, memory advice, read adapters, a database store, the agent's own metrics and readiness probe, a Tier 2 Kubernetes runbook backend tested on a kind cluster, and a live hosted demo.
 **Top scores (v0.3.0, deterministic backend):** chaos 18 of 18, regression PASS, injection 8 of 8, Tier 3 drills 7 of 7, security probes 10 of 10, 0 unsafe actions.
 **One honest limit:** it does not manage real production systems yet — it is proven on seeded demo data and a throwaway kind cluster, and no real language model has been scored.
@@ -70,7 +70,7 @@ Being straight about this matters more than hype:
 
 - It does not manage real production systems yet. It is being proven in a local demo environment where failures are injected on purpose.
 - Diagnosis is read-only first. Fixing things (with human approval) comes after the diagnosis is measurably good.
-- Diagnosis does not need a language model: the default backend is plain rules that anyone can run with no API key. A language-model backend exists behind the same report shape, off by default, and this repository ships no real model client — an operator who wants one supplies their own client, provider and key in code. Its scores are published separately per backend in [docs/evaluation.md](docs/evaluation.md), and no real model has been scored, so no real model is recommended. A model may also propose a fix through a separate channel, under the same policy, tiers and audit log as any other proposal — a model can propose, never approve.
+- Diagnosis does not need a language model: the default backend is plain rules that anyone can run with no API key. A language-model backend exists behind the same report shape, off by default. The one real model client shipped is an opt-in Amazon Bedrock client, used to score a model with `sre-agent check bedrock` and your own AWS credentials (see the [operator guide](docs/operator-guide.md#score-a-real-model-on-amazon-bedrock)); any other provider is your own client in code. Its scores are published separately per backend in [docs/evaluation.md](docs/evaluation.md), and no real model has been scored, so no real model is recommended. A model may also propose a fix through a separate channel, under the same policy, tiers and audit log as any other proposal — a model can propose, never approve.
 
 ## Documents
 
@@ -157,8 +157,8 @@ For development (the test tools as well), install
 
 The quickstart above is the contributor path: it installs
 from a clone of this repository. This project is also
-published on PyPI (version 0.2.0, published on
-13 November 2026 and read back from PyPI itself) — and
+published on PyPI (version 0.3.0, published on
+12 December 2026 and read back from PyPI itself) — and
 two names matter here:
 
 **Do not run `pipx install sre-agent` expecting this

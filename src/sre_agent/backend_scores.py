@@ -29,8 +29,10 @@ What a passing score does and does not mean, stated plainly:
   for a language-model backend, that means the exact model
   client handed in. One client's scores say nothing about
   another client, another provider, or another model.
-- This repository ships no real model client, so no real
-  language model has been scored here. The published
+- No real language model has been scored here yet. The one
+  real model client shipped, the opt-in Bedrock client
+  (``bedrock_client.py``, ``sre-agent check bedrock``), has
+  only been run against a fake Bedrock in the tests. The published
   language-model scores in ``docs/evaluation.md`` were
   measured with a scripted test-double client that lives in
   the tests: they prove the scoring run works end to end and
@@ -119,8 +121,8 @@ class BackendComparison(BaseModel):
             (
                 "A backend is recommended only when its own scores "
                 "pass all gates. Scores for a language-model backend "
-                "belong to the exact client that was scored; this "
-                "repository ships no real model client."
+                "belong to the exact client that was scored; no real "
+                "model has been scored in this repository yet."
             ),
         ]
         for score in self.scores:

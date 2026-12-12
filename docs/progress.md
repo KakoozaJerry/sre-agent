@@ -4,6 +4,12 @@ What has been built, what changed, and what is next. Newest first. Kept delibera
 
 > **Folded on 12 December 2026.** About 515 hourly verification and bookkeeping entries (no code change in them) are folded below to one line per day, because this file had grown past 1.2 MB. Every original entry is kept in the git history: [docs/progress.md at 8a82e3c](https://github.com/KakoozaJerry/sre-agent/blob/8a82e3c6cf048d13551eff0d1b3808c312087fcf/docs/progress.md). New work is tracked in [ROADMAP.md](../ROADMAP.md), and each pull request body is its own record.
 
+## 12 December 2026 — a Bedrock model client (roadmap M4.8)
+
+- The repository now ships one real model client: `bedrock_client.py` calls a model on Amazon Bedrock through the Converse API. It is off unless you ask for it, uses your own AWS credentials the usual boto3 way, and keeps no key.
+- One command scores a model: `sre-agent check bedrock --model-id <id> --region <region>`. It runs the 18 chaos scenarios, the regression gate and the injection set with that model, writes every step and every call's token counts to `evaluation/runs/` as it goes, and prints the cost at the prices you give it.
+- Throttled calls are retried with backoff. Every test uses a fake Bedrock, so nothing was called or spent. No real model has been scored yet; that is M4.9. Nothing was merged.
+
 ## 12 December 2026 — an AWS test lab (roadmap M4.7)
 
 - `lab/aws/` sets up a small lab in your own AWS account with Terraform: one EC2 instance, no open inbound port (Session Manager only), running k3s, the checkout sample service, a load generator, Prometheus, Alertmanager and the agent. It stops itself 4 hours after each boot and comes with a monthly budget alarm. Running, it costs about $0.03 an hour on t3.small (us-west-2 prices read 12 December 2026); stopped, about $1.60 a month.

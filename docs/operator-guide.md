@@ -324,10 +324,12 @@ loop = ReasoningLoop(
 ```
 
 Your client is any object with one method,
-`complete(prompt) -> str` — text in, text out. This
-repository ships no real model client: which provider, model
-and key to use is your decision, and your key never passes
-through this project's code or configuration.
+`complete(prompt) -> str` — text in, text out. The one real
+model client this repository ships is an opt-in Amazon
+Bedrock client (`sre_agent.bedrock_client.BedrockModelClient`,
+next section); for any other provider you write the client,
+and your key never passes through this project's code or
+configuration.
 
 The model's reply is checked as untrusted input before any
 of it can become a claim. It must be one JSON object with
@@ -383,6 +385,65 @@ with `score_backend` (`sre_agent.backend_scores`): hand it
 your backend and the recorded baseline, and it runs all
 three suites with your backend enabled and reports its
 scores on their own — scoring never moves the baseline.
+
+## Score a real model on Amazon Bedrock
+
+`sre-agent check bedrock` scores one Bedrock model exactly as
+`score_backend` scores any backend: the eighteen chaos
+scenarios, the regression gate against the recorded baseline,
+and the hostile-text set, each run with a language-model
+backend over that model. It is the one command in this
+project that calls a paid service, so it runs only when you
+type it, and nothing else (the server, the demo, the other
+checks) ever builds a Bedrock client.
+
+```bash
+git clone https://github.com/KakoozaJerry/sre-agent && cd sre-agent
+python3 -m venv .venv && . .venv/bin/activate
+pip install -e ".[bedrock]"          # boto3, only for this command
+aws sts get-caller-identity          # check your AWS credentials work
+aws bedrock list-foundation-models --region us-west-2 \
+  --by-output-modality TEXT --query 'modelSummaries[].modelId'
+sre-agent check bedrock --model-id <model-id> --region us-west-2 \
+  --input-price <USD per 1M input tokens> \
+  --output-price <USD per 1M output tokens>
+```
+
+Run it from a clone: it reads the recorded baseline at
+`evaluation/baseline.json` (or `--baseline PATH`).
+
+- **Credentials:** boto3's usual chain — environment
+  variables, a profile, SSO, or an instance role (the AWS lab
+  grants one with `enable_bedrock = true`). The identity needs
+  `bedrock:InvokeModel` on the model, and your account needs
+  access to that model in the Bedrock console. No key is read,
+  stored or logged by this project.
+- **Model id and region:** `--model-id` and `--region`, or
+  `SRE_AGENT_BEDROCK_MODEL_ID` and `SRE_AGENT_BEDROCK_REGION`
+  (then `AWS_REGION`). Some models are invoked through a
+  cross-region inference profile id (`aws bedrock
+  list-inference-profiles`) instead of the bare model id.
+- **Throttling:** a throttled or briefly unavailable call is
+  retried with exponential backoff and jitter, up to six
+  calls; any other error fails that call, and the backend
+  turns a failed call into no claims, so that scenario scores
+  as an escalation.
+- **Evidence as it goes:** every finished step and every
+  model call's token counts are appended to a JSON-lines file
+  (default `evaluation/runs/bedrock-<model>-<time>.jsonl`,
+  or `--partial PATH`), so a run that dies leaves its record.
+  The file holds scores, scenario ids and token counts only:
+  no prompt, no model text, no key.
+- **Cost:** the summary prints the input and output tokens
+  Bedrock reported. With `--input-price` and `--output-price`
+  (USD per million tokens, from the Bedrock pricing page on
+  the day you run it) it also prints the cost of the run.
+- **Exit code:** 0 only when the model passes every gate,
+  1 otherwise.
+
+A score belongs to that model id alone (the backend is named
+`bedrock:<model-id>`), and no model is recommended until its
+own scores pass the gates and are published separately.
 
 ## Approve a fix (Tier 2, demo only)
 

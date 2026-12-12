@@ -182,10 +182,14 @@ of Phases 0–12. It is not the place for new work items.
   t3.small (us-west-2 prices read 12 December 2026); its Terraform
   and Kubernetes manifests are checked in CI. Not yet run in a real
   AWS account.*
-- [ ] **M4.8** An Amazon Bedrock model client (`ModelClient` over
+- [x] **M4.8** An Amazon Bedrock model client (`ModelClient` over
   the Bedrock Runtime Converse API), opt-in like every model
   backend, so a real model can be scored without a separate
-  provider account. Part of M4.1's choice.
+  provider account. Part of M4.1's choice. *Done:
+  `bedrock_client.py` and `sre-agent check bedrock`: boto3 as the
+  `bedrock` extra, throttling retried with backoff, token counts
+  written to the partial-results file. Tested against a fake
+  Bedrock only; no real model has been called.*
 - [ ] **M4.9** Score real models on Bedrock and publish the
   results: the same scenario suite per model, repeated runs, the
   partial-results file kept, and each model's score next to its
