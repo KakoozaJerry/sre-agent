@@ -219,6 +219,23 @@ class AuditLog:
             return False
 
     @property
+    def path(self) -> Path | None:
+        """The file this log appends to, or None for an in-memory log."""
+        return self._path
+
+    def decision_counts(self) -> dict[str, int]:
+        """How many records of each decision this log has written.
+
+        Counts the records written through this object (since the
+        process started), without copying them, for ``/metrics``.
+        """
+        with self._lock:
+            counts: dict[str, int] = {}
+            for record in self._records:
+                counts[record.decision] = counts.get(record.decision, 0) + 1
+            return counts
+
+    @property
     def records(self) -> list[AuditRecord]:
         """All records, oldest first. Copies: changing them changes nothing."""
         return [record.model_copy() for record in self._records]

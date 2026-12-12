@@ -128,18 +128,22 @@ of Phases 0–12. It is not the place for new work items.
 
 ### M3: The agent observes itself
 
-- [ ] **M3.1** A `/metrics` endpoint (Prometheus text format, no
+- [x] **M3.1** A `/metrics` endpoint (Prometheus text format, no
   new dependency): incidents by state, diagnoses, escalations,
   policy decisions by outcome, approvals by outcome.
-- [ ] **M3.2** A time-to-diagnosis histogram, so Section 9's
+- [x] **M3.2** A time-to-diagnosis histogram, so Section 9's
   "median under 2 minutes" target is measured, not assumed.
-- [ ] **M3.3** Run diagnosis off the webhook request (a small
+- [x] **M3.3** Run diagnosis off the webhook request (a small
   worker queue), so a slow model backend cannot make
-  Alertmanager time out and retry (PR #12 note 6).
-- [ ] **M3.4** A `/ready` endpoint and an audit-chain check at
+  Alertmanager time out and retry (PR #12 note 6). Opt-in
+  (`SRE_AGENT_BACKGROUND_DIAGNOSIS=1`), so the webhook's answer
+  stays the same for anyone who reads the diagnosis from it.
+- [x] **M3.4** A `/ready` endpoint and an audit-chain check at
   startup that logs (never hides) a broken chain.
-- [ ] **M3.5** Add the demo's own agent dashboard to the Compose
-  Prometheus, scraping M3.1.
+- [x] **M3.5** Add the demo's own agent dashboard to the Compose
+  Prometheus, scraping M3.1. Done as four recording rules
+  (`demo/prometheus/agent.yml`) for the Prometheus graph page;
+  the Compose stack has not been started with them yet.
 
 ### M4: Proof beyond seeded data
 

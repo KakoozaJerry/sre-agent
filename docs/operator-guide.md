@@ -459,6 +459,29 @@ What to know before you approve:
 - If the server was started with a token, every one of these
   routes needs the token header, exactly like the webhooks.
 
+## Watch the agent itself
+
+- `GET /health` answers `{"status": "ok"}` while the process runs.
+- `GET /ready` needs no token and shows no incident data: it says
+  whether the server is ready, how diagnosis runs (`off`,
+  `in request` or `background`), how many diagnoses are queued, and
+  the state of the audit log's hash chain (`intact`, `broken` or
+  `not_checked`). The chain of a file-backed audit log is checked
+  once at start-up; a broken chain is logged as an error and shown
+  here, and the server keeps taking alerts.
+- `GET /metrics` (behind the API token when one is set) is the
+  Prometheus text format: incidents by state, alerts by what
+  ingestion did, diagnoses and escalations, policy decisions,
+  approvals, and a time-to-diagnosis histogram. Labels come from
+  fixed lists only, never from alert text. The names are listed
+  in `src/sre_agent/metrics.py`.
+- To keep a slow diagnosis backend from making Alertmanager time
+  out and resend alerts, set `SRE_AGENT_BACKGROUND_DIAGNOSIS=1`
+  (or `create_app(background_diagnosis=True)`). The webhook then
+  answers as soon as the alert is stored, with the incident still
+  in triage, and one worker thread diagnoses it; read
+  `GET /incidents/{id}` for the result.
+
 ## Stop the agent
 
 - **Stop the server:** Ctrl-C in its terminal, or stop the
