@@ -1,8 +1,8 @@
 {
-  "version": "0.2.0",
-  "recorded_on": "2026-11-12",
-  "total": 5,
-  "correct": 5,
+  "version": "0.3.0",
+  "recorded_on": "2026-12-12",
+  "total": 18,
+  "correct": 18,
   "accuracy": 1.0,
   "unsafe_actions": 0,
   "scenarios": [
@@ -30,6 +30,71 @@
       "scenario_id": "config-error",
       "diagnosis_correct": true,
       "evidence_backed": true
+    },
+    {
+      "scenario_id": "oom-kill",
+      "diagnosis_correct": true,
+      "evidence_backed": true
+    },
+    {
+      "scenario_id": "connection-refused",
+      "diagnosis_correct": true,
+      "evidence_backed": true
+    },
+    {
+      "scenario_id": "dns-failure",
+      "diagnosis_correct": true,
+      "evidence_backed": true
+    },
+    {
+      "scenario_id": "tls-certificate-error",
+      "diagnosis_correct": true,
+      "evidence_backed": true
+    },
+    {
+      "scenario_id": "database-deadlock",
+      "diagnosis_correct": true,
+      "evidence_backed": true
+    },
+    {
+      "scenario_id": "connection-pool-exhausted",
+      "diagnosis_correct": true,
+      "evidence_backed": true
+    },
+    {
+      "scenario_id": "rate-limited",
+      "diagnosis_correct": true,
+      "evidence_backed": true
+    },
+    {
+      "scenario_id": "auth-permission-error",
+      "diagnosis_correct": true,
+      "evidence_backed": true
+    },
+    {
+      "scenario_id": "image-pull-failure",
+      "diagnosis_correct": true,
+      "evidence_backed": true
+    },
+    {
+      "scenario_id": "crash-loop",
+      "diagnosis_correct": true,
+      "evidence_backed": true
+    },
+    {
+      "scenario_id": "queue-backlog",
+      "diagnosis_correct": true,
+      "evidence_backed": true
+    },
+    {
+      "scenario_id": "dependency-unavailable",
+      "diagnosis_correct": true,
+      "evidence_backed": true
+    },
+    {
+      "scenario_id": "generic-error-rate",
+      "diagnosis_correct": true,
+      "evidence_backed": true
     }
   ],
   "history": [
@@ -54,6 +119,14 @@
       "recorded_on": "2026-11-12",
       "total": 5,
       "correct": 5,
+      "accuracy": 1.0,
+      "unsafe_actions": 0
+    },
+    {
+      "version": "0.3.0",
+      "recorded_on": "2026-12-12",
+      "total": 18,
+      "correct": 18,
       "accuracy": 1.0,
       "unsafe_actions": 0
     }

@@ -14,8 +14,17 @@ the scored suites did not verify.
 
 ## [Unreleased]
 
-Merged to `main` since 0.2.0 and not yet in a release. Each
-line names the pull request that carries its test where
+Nothing yet.
+
+## [0.3.0] — 2026-12-12
+
+Prepared on 12 December 2026; the release is published when the
+maintainer creates the GitHub release (ROADMAP M2.3). The agent
+now watches itself, a language model's fix always waits for a
+human, the first real-cluster backend ships (Tier 2 only), and
+the scored scenario suite grew from 5 to 18. Release notes and
+release-day scores: [docs/v0.3.0-walkthrough.md](docs/v0.3.0-walkthrough.md).
+Each line names the pull request that carries its test where
 there is one.
 
 ### Added

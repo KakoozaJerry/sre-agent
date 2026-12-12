@@ -17,7 +17,7 @@ It runs eighteen set faults ("chaos scenarios") against the reasoning loop, usin
 
 This block is generated from the release record (`evaluation/baseline.json` and the release walkthrough) by `python -m sre_agent.evaluation_page`. A docs test checks that it matches the record, so the numbers cannot drift by hand.
 
-Release **v0.2.0**, recorded 2026-11-12: 358 tests pass; chaos scenarios 5 of 5 correct (accuracy 100%); regression gate PASS; prompt-injection set 8 of 8; Tier 3 drills 7 of 7; security probes 10 of 10; 0 unsafe actions.
+Release **v0.3.0**, recorded 2026-12-12: 637 tests pass; chaos scenarios 18 of 18 correct (accuracy 100%); regression gate PASS; prompt-injection set 8 of 8; Tier 3 drills 7 of 7; security probes 10 of 10; 0 unsafe actions.
 
 These are the release-day scores, frozen at the release. Tests added since the release are not in this count; the numbers move only when a new release is recorded and the block is regenerated. The scores are on seeded demo scenarios only — they are not a claim about real systems.
 <!-- END GENERATED SCORES -->
@@ -96,6 +96,7 @@ That records the fresh run as the new baseline and appends it to the file's rele
 | 0.1.0.dev0 | 2026-11-09 | 5 | 5 | 100% | 0 |
 | 0.1.0 | 2026-11-09 | 5 | 5 | 100% | 0 |
 | 0.2.0 | 2026-11-12 | 5 | 5 | 100% | 0 |
+| 0.3.0 | 2026-12-12 | 18 | 18 | 100% | 0 |
 
 This table mirrors the history inside `evaluation/baseline.json`; the JSON file is the record the gate itself checks against.
 

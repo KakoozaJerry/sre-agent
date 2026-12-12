@@ -10,7 +10,7 @@ An autonomous SRE agent that detects production incidents, works out what is wro
 
 Built in the open by [Abraham Kakooza](https://github.com/KakoozaJerry).
 
-**v0.2.0 · chaos 5 of 5 · regression PASS · injection 8 of 8 · Tier 3 drills 7 of 7 · security probes 10 of 10 · 0 unsafe actions** — full scores in [docs/evaluation.md](docs/evaluation.md).
+**v0.3.0 · chaos 18 of 18 · regression PASS · injection 8 of 8 · Tier 3 drills 7 of 7 · security probes 10 of 10 · 0 unsafe actions** — full scores in [docs/evaluation.md](docs/evaluation.md).
 
 [Quick start](#quick-start) · [Try the hosted demo](#try-the-hosted-demo) · [Evaluation](docs/evaluation.md) · [Progress log](docs/progress.md)
 
@@ -48,10 +48,10 @@ The agent is never given free rein. It cannot run arbitrary commands, it can onl
 
 ## Status
 
-**Current version:** 0.2.0. Phases 0–10 are complete; Phase 11 (presentation and distribution) is in progress.
-**What works today:** alert ingestion, evidence-cited diagnosis in the server, human-approved fixes, the Tier 3 demo grant, memory advice, read adapters, a database store, and a live hosted demo.
-**Top scores (v0.2.0, deterministic backend):** chaos 5 of 5, regression PASS, injection 8 of 8, Tier 3 drills 7 of 7, security probes 10 of 10, 0 unsafe actions.
-**One honest limit:** it does not manage real production systems yet — it is proven on seeded demo data, and the live adapters are untested against real systems.
+**Current version:** 0.3.0 in this repository (PyPI has 0.2.0 until the 0.3.0 release is published). Phases 0–12 are complete; the work now follows [ROADMAP.md](ROADMAP.md).
+**What works today:** alert ingestion, evidence-cited diagnosis in the server, human-approved fixes, the Tier 3 demo grant, memory advice, read adapters, a database store, the agent's own metrics and readiness probe, a Tier 2 Kubernetes runbook backend tested on a kind cluster, and a live hosted demo.
+**Top scores (v0.3.0, deterministic backend):** chaos 18 of 18, regression PASS, injection 8 of 8, Tier 3 drills 7 of 7, security probes 10 of 10, 0 unsafe actions.
+**One honest limit:** it does not manage real production systems yet — it is proven on seeded demo data and a throwaway kind cluster, and no real language model has been scored.
 The full history lives in [docs/progress.md](docs/progress.md) and [CHANGELOG.md](CHANGELOG.md); this section stays short on purpose.
 
 ## Try the hosted demo
@@ -99,6 +99,7 @@ for later work. Current numbers live in
 - [ROADMAP.md](ROADMAP.md) — the working roadmap: what comes next, in order, one small pull request at a time.
 - [PLAN.md](PLAN.md) — the full plan: vision, architecture, safety model, the history of Phases 0–12, and the long-term open-core path.
 - [docs/v0.1.0-walkthrough.md](docs/v0.1.0-walkthrough.md) — the v0.1.0 release notes and demo scenario walkthrough: what shipped, the scores measured on release day, and a step-by-step run through the scored scenario.
+- [docs/v0.3.0-walkthrough.md](docs/v0.3.0-walkthrough.md) — the v0.3.0 release notes, prepared 12 December 2026: what shipped since v0.2.0, the scores measured that day, and the limits that ship with it.
 - [docs/v0.2.0-walkthrough.md](docs/v0.2.0-walkthrough.md) — the v0.2.0 release notes: what shipped since v0.1.0 (the Phase 6 hardening, the Phase 7 live path, the Phase 8 polish), the scores measured on release day, and the limits that ship with the release.
 - [CHANGELOG.md](CHANGELOG.md) — every notable change, release by release, in plain words.
 - [CONTRIBUTING.md](CONTRIBUTING.md) — how to help: setup, the checks every change must pass, and the safety rules that do not bend.
