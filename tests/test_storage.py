@@ -103,10 +103,15 @@ def test_incidents_survive_a_restart_with_dedupe_and_grouping(
     assert again.duplicate is True
     assert len(reopened.list_incidents()) == 1
     # The group index survived: a related alert still groups, and
-    # a resolved alert still closes the incident.
+    # resolved alerts still close the incident — once every firing
+    # instance has recovered (ROADMAP M1.7).
     grouped = reopened.ingest(normalize_generic(_generic(fingerprint="def456")))
     assert grouped.grouped is True
-    closed = reopened.ingest(normalize_generic(_generic(status="resolved")))
+    first = reopened.ingest(normalize_generic(_generic(status="resolved")))
+    assert first.instance_recovered is True and first.resolved is False
+    closed = reopened.ingest(
+        normalize_generic(_generic(status="resolved", fingerprint="def456"))
+    )
     assert closed.resolved is True
     assert closed.incident is not None
     assert closed.incident.status is IncidentStatus.RESOLVED

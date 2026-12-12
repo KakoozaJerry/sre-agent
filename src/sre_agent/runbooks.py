@@ -43,6 +43,8 @@ How safety is kept, in plain words:
 
 from __future__ import annotations
 
+import threading
+
 from pydantic import BaseModel, Field
 
 from .logging_config import get_logger
@@ -228,9 +230,23 @@ class RunbookExecutor:
 
     def __init__(self, backend: DemoWorkloadBackend) -> None:
         self._backend = backend
+        # One run at a time per executor: a run reads a workload,
+        # changes it and saves it, so two runs on one workload (two
+        # incidents for the same service, now that the server locks
+        # per incident) must not interleave and lose a change.
+        self._lock = threading.Lock()
 
     def execute(self, action: ProposedAction, decision: PolicyResult) -> RunbookResult:
         """Run one action whose policy decision is ALLOW, and only that.
+
+        Runs are serialised by this executor's own lock (see
+        ``__init__``); everything below happens under it.
+        """
+        with self._lock:
+            return self._execute(action, decision)
+
+    def _execute(self, action: ProposedAction, decision: PolicyResult) -> RunbookResult:
+        """The run itself; ``execute`` holds the lock around it.
 
         Any other decision — denied, or still waiting for a human's
         approval — is refused here and nothing changes. Parameters

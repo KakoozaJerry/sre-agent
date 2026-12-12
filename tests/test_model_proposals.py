@@ -162,17 +162,65 @@ def test_the_proposer_has_no_way_to_approve():
 # --- Tier 3 and denial: the tiers apply identically --------------------------
 
 
-def test_model_proposal_at_tier3_runs_on_the_policys_own_allow():
+def test_model_proposal_at_tier3_still_waits_for_a_named_human():
+    # ROADMAP M1.1: a Tier 3 grant covers proposals a person or the
+    # deterministic path built, never one a model chose from alert
+    # text. The policy's ALLOW is held as a pending action instead.
     outcome, backend, audit, _ = _submit(
         _FixedClient(_reply()), policy=demo_tier3_policy()
     )
     assert outcome.result is not None
-    assert outcome.result.decision is Decision.ALLOW
-    assert outcome.pending is None
-    assert outcome.run_result is not None
+    assert outcome.result.decision is Decision.REQUIRE_APPROVAL
+    assert "language model" in outcome.result.reason
+    assert outcome.pending is not None and outcome.pending.requires_human
+    assert outcome.run_result is None
+    state = backend.get(TARGET)
+    assert state is not None and state.restarts == 0
+    assert len(audit.records) == 1
+    assert audit.records[0].decision == "require_approval"
+
+
+def test_a_named_human_can_approve_a_model_proposal_under_tier3():
+    from sre_agent.runbooks import RunbookExecutor
+
+    tier3 = demo_tier3_policy()
+    outcome, backend, audit, _ = _submit(_FixedClient(_reply()), policy=tier3)
+    assert outcome.pending is not None
+    grant, allowed = approve_pending(
+        outcome.pending,
+        approved_by="Abraham",
+        policy=tier3,
+        audit_log=audit,
+        incident_target=TARGET,
+    )
+    assert allowed.decision is Decision.ALLOW
+    assert audit.records[-1].approved_by == "Abraham"
+    run = execute_approved(RunbookExecutor(backend), outcome.pending, grant, allowed)
+    assert "Restarted checkout" in run.summary
     state = backend.get(TARGET)
     assert state is not None and state.restarts == 1
-    assert audit.records[0].decision == "allow"
+
+
+def test_a_hand_built_pending_is_still_refused_once_tier3_allows_it():
+    # The old rule stands for everything that is not model-originated.
+    import pytest
+
+    from sre_agent.approvals import ApprovalError, create_pending
+
+    _, backend = demo_runbooks()
+    action = build_action("restart-workload", TARGET, {}, backend, rationale="hand")
+    held = evaluate_and_audit(
+        action, TIER2, AuditLog(), incident_id="inc-1", incident_target=TARGET
+    )
+    pending = create_pending(action, held, incident_id="inc-1")
+    with pytest.raises(ApprovalError, match="no longer needs approval"):
+        approve_pending(
+            pending,
+            approved_by="Abraham",
+            policy=demo_tier3_policy(),
+            audit_log=AuditLog(),
+            incident_target=TARGET,
+        )
 
 
 def test_model_proposal_over_the_blast_radius_limit_is_denied_and_audited():

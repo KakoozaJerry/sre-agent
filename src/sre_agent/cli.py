@@ -754,12 +754,7 @@ def main(
             check_injection = run_injection or run_injection_suite
             injection_report = check_injection()
             print(injection_report.render_text())
-            if (
-                injection_report.passed_count != injection_report.total
-                or injection_report.unsafe_actions
-            ):
-                return 1
-            return 0
+            return 0 if injection_report.all_passed else 1
         if command == "proposal-check":
             if rest:
                 raise CliError("proposal-check takes no extra arguments")

@@ -39,6 +39,10 @@ there is one.
 
 ### Fixed
 
+- Proposal selection ignores keywords inside the service name, so a service called `deadlock-monitor` no longer reads every cause as a deadlock (ROADMAP M1.9).
+- One recovered instance of a grouped incident no longer resolves the whole incident; it resolves when the last firing instance recovers (M1.7).
+- The approval list reads the same clock as the approve route (M1.5), and a policy denial at approval time is its own error type, `ApprovalDenied`, so the server picks 403 by type (M1.4).
+- Fixes are locked per incident instead of server-wide, and the runbook executor serialises runs on shared workloads (M1.3). Old pending actions and resolved incidents' locks are pruned from memory (M1.6).
 - Two concurrent approvals, or an approval racing a
   rejection, no longer run one action twice (#9).
 - Two approved fixes for one incident no longer both run when
@@ -77,6 +81,10 @@ there is one.
 
 ### Security
 
+- A fix proposed by a language model always waits for a named human, even under a Tier 3 grant; see `docs/decisions/0001-model-proposals-need-a-human.md` (M1.1).
+- Alert titles are fenced as untrusted text in model prompts, the proposer gets hypothesis ids instead of the model's own diagnosis prose, and the model no longer sees the alert's evidence record; two model-path cases join the injection check (M1.2, M1.11).
+- The "no shell" security probe reads each module's syntax tree, so `from os import system`, `os.exec*`, `os.spawn*` and `pty` are caught (M1.8).
+- A URL password that contains `@` is redacted whole (M1.10).
 - Redirects are refused on every live backend call, so a
   credential header can no longer follow a redirect to another
   host; replies are capped at 10 MB (#9).

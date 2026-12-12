@@ -143,9 +143,16 @@ _SECRET_PATTERNS: list[tuple[re.Pattern[str], str]] = [
         "[redacted]",
     ),
     # Credentials inside a URL: scheme://user:password@host —
-    # the scheme, user and host are kept, the password is not.
+    # the scheme, user and host are kept, the password is not. A
+    # password may itself hold "@" (amqp://u:p@ss@host), so the
+    # password runs to the *last* "@" that is followed by a host
+    # with no further "@" before the path, port or end (ROADMAP
+    # M1.10).
     (
-        re.compile(r"([a-zA-Z][a-zA-Z0-9+.-]*://[^/\s:@]*:)[^\s@]+(@)"),
+        re.compile(
+            r"([a-zA-Z][a-zA-Z0-9+.-]*://[^/\s:@]*:)\S+?(@)"
+            r"(?=[^\s@/?#]+(?:[/:?#\s]|$))"
+        ),
         r"\1[redacted]\2",
     ),
     (re.compile(r"(?i)bearer\s+\S+"), "[redacted]"),

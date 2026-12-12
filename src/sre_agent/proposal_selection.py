@@ -78,16 +78,24 @@ def select_runbook(
     ready_replicas: int,
     desired_replicas: int,
     has_previous_version: bool,
+    service: str | None = None,
 ) -> str | None:
     """The runbook a diagnosis points to, or None to escalate.
 
     Plain rules over the top hypothesis's wording — the loop's
     own fixed wordings, so the mapping can be checked exactly.
-    Advice only: this builds no proposal and runs nothing.
+    The fixed wordings name the service, and a service's name is
+    chosen by whoever deploys it, so the service name (when given)
+    is taken out before the rules read the wording: a service
+    called ``deadlock-monitor`` must not make every cause read as a
+    deadlock (ROADMAP M1.9). Advice only: this builds no proposal
+    and runs nothing.
     """
     if top_hypothesis is None:
         return None
     text = top_hypothesis.lower()
+    if service:
+        text = text.replace(service.lower(), " ")
     if "recent deploy" in text and has_previous_version:
         return "rollback-deployment"
     if any(marker in text for marker in _NO_FIX_MARKERS):
@@ -248,6 +256,7 @@ def run_proposal_case(case: ProposalCase) -> ProposalResult:
         ready_replicas=state.replicas,
         desired_replicas=scenario.service_status.desired_replicas,
         has_previous_version=bool(state.previous_versions),
+        service=state.target.service,
     )
     return ProposalResult(
         case_id=case.id,
