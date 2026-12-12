@@ -84,6 +84,7 @@ where a fact lives.
 | Run it day to day | [docs/operator-guide.md](docs/operator-guide.md) | Run it: install, server, approvals, stopping it, troubleshooting |
 | See the scores | [docs/evaluation.md](docs/evaluation.md) | Scores: the scenarios, the per-backend scores, and what is not scored |
 | Check the safety case | [docs/security-review.md](docs/security-review.md) | Safety: what was attacked, what held, and the findings that remain |
+| See what comes next | [ROADMAP.md](ROADMAP.md) | Next: the ordered work items, one pull request each |
 | Follow what changed | [docs/progress.md](docs/progress.md) | Archive: the pass-by-pass plain-English history of the build |
 
 Released walkthroughs are frozen release artefacts:
@@ -95,7 +96,8 @@ for later work. Current numbers live in
 [docs/progress.md](docs/progress.md).
 
 - [White paper (PDF)](docs/whitepaper.pdf) — "The SRE agent you can audit": the design, the safety model, the evaluation results and the honest limits, in one document.
-- [PLAN.md](PLAN.md) — the full plan: vision, architecture, safety model, roadmap, and the long-term open-core path.
+- [ROADMAP.md](ROADMAP.md) — the working roadmap: what comes next, in order, one small pull request at a time.
+- [PLAN.md](PLAN.md) — the full plan: vision, architecture, safety model, the history of Phases 0–12, and the long-term open-core path.
 - [docs/v0.1.0-walkthrough.md](docs/v0.1.0-walkthrough.md) — the v0.1.0 release notes and demo scenario walkthrough: what shipped, the scores measured on release day, and a step-by-step run through the scored scenario.
 - [docs/v0.2.0-walkthrough.md](docs/v0.2.0-walkthrough.md) — the v0.2.0 release notes: what shipped since v0.1.0 (the Phase 6 hardening, the Phase 7 live path, the Phase 8 polish), the scores measured on release day, and the limits that ship with the release.
 - [CHANGELOG.md](CHANGELOG.md) — every notable change, release by release, in plain words.

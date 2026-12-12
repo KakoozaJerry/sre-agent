@@ -50,18 +50,21 @@ of Phases 0–12. It is not the place for new work items.
 
 ### M0: Clean house (start here)
 
-- [ ] **M0.1** Fill `CHANGELOG.md` [Unreleased] from PRs #9–#17,
+- [x] **M0.1** Fill `CHANGELOG.md` [Unreleased] from PRs #9–#17,
   grouped as Fixed and Security. Done when every merged review
   PR is listed in one line or more.
-- [ ] **M0.2** Compact `PLAN.md`: move Section 16 (progress log)
-  to `docs/archive/plan-progress-log.md`, and cut each roadmap
-  line back to its first sentence plus a link to that archive.
-  Done when `PLAN.md` is under 60 KB and `tests/test_docs.py`
-  still passes.
-- [ ] **M0.3** Same for `docs/progress.md`: fold the repeated
-  "verification pass" entries into one line per day in an
-  archive file. Done when it is under 150 KB.
-- [ ] **M0.4** Point the README "Documents" map and
+- [x] **M0.2** Compact `PLAN.md`: replace Section 16 (progress
+  log) with a link to its full text in the git history (commit
+  8a82e3c), and cut each roadmap line back to its first
+  sentence. Done when `PLAN.md` is under 60 KB and
+  `tests/test_docs.py` still passes. (1.6 MB → 47 KB.)
+- [x] **M0.3** Same for `docs/progress.md`: fold the repeated
+  "verification pass" entries into one line per day, with the
+  full text linked in the git history. (1.2 MB → 254 KB: 515
+  entries folded; the 126 entries that record real changes are
+  kept whole, which is why it stays above the 150 KB first
+  guess.)
+- [x] **M0.4** Point the README "Documents" map and
   `CONTRIBUTING.md` at this file as the roadmap.
 - [ ] **M0.5** *(Abraham)* Delete the eight old
   `claude/sre-review-*` branches on GitHub (none has an open

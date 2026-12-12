@@ -15,7 +15,9 @@ issue (see "Report a problem" below).
 - Read the [README](README.md) first, especially "In plain
   English" and "What it cannot do yet". Then, if you want the
   whole picture, read [PLAN.md](PLAN.md) and the running log in
-  [docs/progress.md](docs/progress.md).
+  [docs/progress.md](docs/progress.md). What comes next, in
+  order, is in [ROADMAP.md](ROADMAP.md): every unchecked item
+  there is sized for one pull request.
 - Be kind. The [code of conduct](CODE_OF_CONDUCT.md) applies
   in every issue, pull request and discussion.
 
@@ -144,18 +146,20 @@ report joins that record once it is fixed.
 
 ## Good first changes
 
-Four starter issues are open, each labelled
-[good first issue](https://github.com/KakoozaJerry/sre-agent/labels/good%20first%20issue).
-Each one is small enough for a newcomer, and each one says
-exactly what done looks like, in a checklist in the issue
-itself:
+The first four starter issues, each labelled
+[good first issue](https://github.com/KakoozaJerry/sre-agent/labels/good%20first%20issue),
+were fixed by contributors in November 2026. They are still a
+good picture of the size a first change can be, and each one
+says exactly what done looked like:
 
 - [Redact Azure AccountKey values in tool output](https://github.com/KakoozaJerry/sre-agent/issues/1)
 - [Add a TLS-certificate proposal-selection case that escalates](https://github.com/KakoozaJerry/sre-agent/issues/2)
 - [Give the proposal-selection suite a CLI check command](https://github.com/KakoozaJerry/sre-agent/issues/3)
 - [Update the operator guide command table to the grouped command names](https://github.com/KakoozaJerry/sre-agent/issues/4)
 
-More generally, good first changes are documentation fixes
+For a new change, pick an unchecked item in
+[ROADMAP.md](ROADMAP.md) and say in an issue that you are
+taking it. More generally, good first changes are documentation fixes
 (a step that is unclear, a limit that is stated in one place
 but missing in another), a new test for a refusal that is
 described in the docs but not yet pinned by a test, and a
