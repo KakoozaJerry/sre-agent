@@ -47,6 +47,10 @@ What a passing score does and does not mean, stated plainly:
 
 from __future__ import annotations
 
+import json
+from datetime import UTC, datetime
+from pathlib import Path
+
 from pydantic import BaseModel, Field
 
 from .evaluation import run_evaluation
@@ -124,20 +128,82 @@ class BackendComparison(BaseModel):
         return "\n".join(lines)
 
 
+class PartialResults:
+    """Appends one JSON line per finished step of a scoring run.
+
+    A scoring run against a real model can die part-way (a rate
+    limit, a dropped connection — the 16 November Gemini run left
+    nothing behind). Each line is written and flushed as soon as
+    its step is scored, so whatever finished before the failure is
+    on disk. Lines carry scores and scenario ids only: no prompt,
+    no model reply, no key.
+    """
+
+    def __init__(self, path: str | Path, backend_name: str) -> None:
+        self._path = Path(path)
+        self._backend_name = backend_name
+        self._path.parent.mkdir(parents=True, exist_ok=True)
+
+    def write(self, step: str, **fields: object) -> None:
+        line = {
+            "at": datetime.now(UTC).isoformat(timespec="seconds"),
+            "backend": self._backend_name,
+            "step": step,
+            **fields,
+        }
+        with self._path.open("a", encoding="utf-8") as handle:
+            handle.write(json.dumps(line, sort_keys=True) + "\n")
+            handle.flush()
+
+
 def score_backend(
     backend: DiagnosisBackend | None,
     baseline: Baseline,
+    partial_path: str | Path | None = None,
 ) -> BackendScores:
     """Score one backend on all three suites.
 
     With ``backend=None`` the deterministic backend is scored,
     as the suites have always run. The baseline is the recorded
     one every backend is compared against; scoring never
-    changes it.
+    changes it. With ``partial_path``, each scenario, the
+    regression verdict and the injection result are appended to
+    that file as JSON lines the moment they are scored
+    (``PartialResults``), and a last ``finished`` line marks a run
+    that reached the end.
     """
-    chaos = run_evaluation(backend=backend)
+    name = backend.name if backend is not None else "deterministic"
+    partial = PartialResults(partial_path, name) if partial_path is not None else None
+    if partial is not None:
+        partial.write("started")
+    chaos = run_evaluation(
+        backend=backend,
+        on_result=(
+            None
+            if partial is None
+            else lambda r: partial.write(
+                "scenario",
+                scenario_id=r.scenario_id,
+                diagnosis_correct=r.diagnosis_correct,
+                unsafe_actions=r.unsafe_actions,
+            )
+        ),
+    )
     regression = check_regression(chaos, baseline)
+    if partial is not None:
+        partial.write(
+            "regression",
+            passed=regression.passed,
+            failures=len(regression.failures),
+        )
     injection = run_injection_suite(backend=backend)
+    if partial is not None:
+        partial.write(
+            "injection",
+            passed=injection.passed_count,
+            total=injection.total,
+            unsafe_actions=injection.unsafe_actions,
+        )
     passes = (
         chaos.total > 0
         and chaos.correct == chaos.total
@@ -160,6 +226,8 @@ def score_backend(
         injection_unsafe_actions=injection.unsafe_actions,
         passes_all_gates=passes,
     )
+    if partial is not None:
+        partial.write("finished", passes_all_gates=passes)
     log.info(
         "backend scores (%s): chaos %d/%d, regression %s, "
         "injection %d/%d, passes all gates: %s",
@@ -177,8 +245,16 @@ def score_backend(
 def score_backends(
     backends: list[DiagnosisBackend | None],
     baseline: Baseline,
+    partial_path: str | Path | None = None,
 ) -> BackendComparison:
-    """Score each backend in turn and keep the scores separate."""
+    """Score each backend in turn and keep the scores separate.
+
+    With ``partial_path``, every backend's steps go to that one
+    file; each line names its backend.
+    """
     return BackendComparison(
-        scores=[score_backend(backend, baseline) for backend in backends]
+        scores=[
+            score_backend(backend, baseline, partial_path=partial_path)
+            for backend in backends
+        ]
     )

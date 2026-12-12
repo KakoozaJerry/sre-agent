@@ -62,7 +62,7 @@ A visitor can: check `/health`; send the demo alert and read the evidence-cited 
 
 ## Why build this in the open?
 
-Reliability is the whole point of SRE, and the best proof of reliability is a public record. This repository is that record: a public plan, a public progress log, published test and evaluation scores with every release, and honest postmortems when the project itself breaks. If this agent claims it can be trusted, you can check.
+Reliability is the whole point of SRE, and the best proof of reliability is a public record. This repository is that record: a public plan, a public progress log, published test and evaluation scores with every release, and honest postmortems when the project itself breaks ([docs/postmortems/](docs/postmortems/README.md); design choices are in [docs/decisions/](docs/decisions/README.md)). If this agent claims it can be trusted, you can check.
 
 ## What it cannot do yet
 

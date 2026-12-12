@@ -72,42 +72,49 @@ of Phases 0–12. It is not the place for new work items.
 
 ### M1: Safety of automated fixes (close the open review notes)
 
-- [ ] **M1.1** A model-originated proposal always needs a named
+- [x] **M1.1** A model-originated proposal always needs a named
   human, even under a Tier 3 grant. Today `submit_model_proposal`
   runs an ALLOW decision straight away, so alert text that
   steers the model can choose which allow-listed runbook runs
   (PR #9, High note 1). Done when a test shows a Tier 3 ALLOW
   from the model channel becomes a pending approval.
-- [ ] **M1.2** Fence untrusted text in model prompts: send the
+- [x] **M1.2** Fence untrusted text in model prompts: send the
   alert title inside clear delimiters (or leave it out), and
   give the proposer hypothesis ids instead of the model's own
   diagnosis prose. Fix the `model_backend.py` docstring that
   says alert text cannot add an instruction. Add alert-title
   cases to the injection suite that go through the model path.
-- [ ] **M1.3** Replace the server-wide `action_lock` with a
+  Done 12 December 2026: the title is fenced on one line, the
+  proposer gets hypothesis ids with the evidence behind each, and
+  two model-path cases are scored beside the eight telemetry
+  cases.
+- [x] **M1.3** Replace the server-wide `action_lock` with a
   per-incident lock, keeping PR #17's one-fix-per-incident
-  guarantee (PR #17 note 1).
-- [ ] **M1.4** Add `ApprovalDenied(ApprovalError)` for policy
+  guarantee (PR #17 note 1). The runbook executor now serialises
+  runs itself, so two incidents on one workload cannot lose a
+  change.
+- [x] **M1.4** Add `ApprovalDenied(ApprovalError)` for policy
   denials and pick 403 by type, not by matching message text
   (PR #14 note 3, #15 note 5, #17 note 3).
-- [ ] **M1.5** Use one clock: `_pending_view` reads
+- [x] **M1.5** Use one clock: `_pending_view` reads
   `approvals._utcnow()` like the approve route (PR #17 note 4).
-- [ ] **M1.6** Prune decided and expired entries from `pendings`,
+- [x] **M1.6** Prune decided and expired entries from `pendings`,
   `decisions` and `diagnose_locks`, and drop an incident's lock
   when it resolves (PR #12 note 5, #15 note 4, #17 note 2).
-- [ ] **M1.7** One recovered instance must not resolve a whole
+- [x] **M1.7** One recovered instance must not resolve a whole
   grouped incident: drop only that fingerprint, and resolve when
   none is left (PR #15 note 1).
-- [ ] **M1.8** Make the "no shell" security probe an AST scan of
+- [x] **M1.8** Make the "no shell" security probe an AST scan of
   imports and calls, so `from os import system`, `os.exec*`,
   `os.spawn*` and `pty` are caught (PR #15 note 7).
-- [ ] **M1.9** The proposal selector ignores keywords inside the
+- [x] **M1.9** The proposal selector ignores keywords inside the
   service name (`deadlock-monitor`) (PR #15 note 8).
-- [ ] **M1.10** Redact a URL password that contains `@`
+- [x] **M1.10** Redact a URL password that contains `@`
   (`amqp://u:p@ss@host`) (PR #15 note 10).
-- [ ] **M1.11** Decide whether the model sees the alert's own
+- [x] **M1.11** Decide whether the model sees the alert's own
   evidence record, then make the code and the `BackendContext`
-  docstring agree (PR #15 note 9).
+  docstring agree (PR #15 note 9). Decided: it does not; the
+  model sees the alert only as the fenced title.
 
 ### M2: Release v0.3.0
 
@@ -121,36 +128,48 @@ of Phases 0–12. It is not the place for new work items.
 
 ### M3: The agent observes itself
 
-- [ ] **M3.1** A `/metrics` endpoint (Prometheus text format, no
+- [x] **M3.1** A `/metrics` endpoint (Prometheus text format, no
   new dependency): incidents by state, diagnoses, escalations,
   policy decisions by outcome, approvals by outcome.
-- [ ] **M3.2** A time-to-diagnosis histogram, so Section 9's
+- [x] **M3.2** A time-to-diagnosis histogram, so Section 9's
   "median under 2 minutes" target is measured, not assumed.
-- [ ] **M3.3** Run diagnosis off the webhook request (a small
+- [x] **M3.3** Run diagnosis off the webhook request (a small
   worker queue), so a slow model backend cannot make
-  Alertmanager time out and retry (PR #12 note 6).
-- [ ] **M3.4** A `/ready` endpoint and an audit-chain check at
+  Alertmanager time out and retry (PR #12 note 6). Opt-in
+  (`SRE_AGENT_BACKGROUND_DIAGNOSIS=1`), so the webhook's answer
+  stays the same for anyone who reads the diagnosis from it.
+- [x] **M3.4** A `/ready` endpoint and an audit-chain check at
   startup that logs (never hides) a broken chain.
-- [ ] **M3.5** Add the demo's own agent dashboard to the Compose
-  Prometheus, scraping M3.1.
+- [x] **M3.5** Add the demo's own agent dashboard to the Compose
+  Prometheus, scraping M3.1. Done as four recording rules
+  (`demo/prometheus/agent.yml`) for the Prometheus graph page;
+  the Compose stack has not been started with them yet.
 
 ### M4: Proof beyond seeded data
 
 - [ ] **M4.1** *(Abraham)* Choose the real-model path: rerun
   Gemini on the free tier after the midnight PT reset, or a
   paid key. Until then the Phase 12 item stays unchecked.
-- [ ] **M4.2** Make the scoring runner write partial results
+- [x] **M4.2** Make the scoring runner write partial results
   as it goes, so a run that dies (16 November) leaves evidence.
-- [ ] **M4.3** A kind-cluster job in CI that runs the Kubernetes
-  read adapter against real pods.
-- [ ] **M4.4** A Kubernetes runbook backend (restart and scale,
-  Tier 2 only) tested in that kind job.
+  *Done: `score_backend(..., partial_path=...)` appends one JSON
+  line per finished step (scores and ids only).*
+- [x] **M4.3** A kind-cluster job in CI that runs the Kubernetes
+  read adapter against real pods. *Done: the `kind` job in
+  `ci.yml` runs `tests/test_kind_cluster.py`; 3 passed on its
+  first run (PR #22).*
+- [x] **M4.4** A Kubernetes runbook backend (restart and scale,
+  Tier 2 only) tested in that kind job. *Done:
+  `kubernetes_runbooks.py`, tested against a fake API server and
+  in the kind job (real scale and rollout restart).*
 - [ ] **M4.5** An Azure Monitor KQL test against a recorded real
   workspace reply.
-- [ ] **M4.6** Start `docs/decisions/` and `docs/postmortems/`,
+- [x] **M4.6** Start `docs/decisions/` and `docs/postmortems/`,
   which `PLAN.md` Sections 10 and 11 promise and which do not
   exist yet. First decision note: why model proposals always
-  need a human (M1.1).
+  need a human (M1.1). *Done: both folders have an index;
+  decision 0001 and the first postmortem (the November scoring
+  runs).*
 
 ### M5: Show the work
 

@@ -1,0 +1,27 @@
+# The demo's own agent panel (ROADMAP M3.5): recording rules over
+# the agent's /metrics, so each panel is one short series name to
+# paste into the Prometheus graph page at http://localhost:9090.
+#
+# No alert rules here on purpose: an alert about the agent would be
+# routed to the agent itself.
+groups:
+  - name: sre-agent
+    rules:
+      # Median seconds from an incident opening to its diagnosis,
+      # over the last hour (PLAN.md Section 9 target: under 120).
+      - record: sre_agent:time_to_diagnosis_seconds:p50_1h
+        expr: >
+          histogram_quantile(0.5,
+            sum by (le) (rate(sre_agent_time_to_diagnosis_seconds_bucket[1h])))
+      # Share of diagnoses in the last hour that handed the incident
+      # to a human ("I don't know").
+      - record: sre_agent:escalation_ratio_1h
+        expr: >
+          sum(increase(sre_agent_escalations_total[1h]))
+          / clamp_min(sum(increase(sre_agent_diagnoses_total[1h])), 1)
+      # Open incidents, every state but resolved.
+      - record: sre_agent:open_incidents
+        expr: sum(sre_agent_incidents{state!="resolved"})
+      # Policy decisions per minute, by decision.
+      - record: sre_agent:policy_decisions_per_minute
+        expr: sum by (decision) (rate(sre_agent_policy_decisions_total[5m])) * 60

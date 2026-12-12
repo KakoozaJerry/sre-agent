@@ -273,6 +273,9 @@ class IngestResult(BaseModel):
     duplicate: bool = False
     grouped: bool = False
     resolved: bool = False
+    # One instance of a grouped incident recovered, but others are
+    # still firing, so the incident stays open (ROADMAP M1.7).
+    instance_recovered: bool = False
 
 
 class IncidentStore:
@@ -435,6 +438,24 @@ class IncidentStore:
             return IngestResult()
 
         incident = self._incidents[incident_id]
+        # A grouped incident can hold several firing instances (two
+        # pods raising the same alert), each with its own
+        # fingerprint. One instance recovering drops only that
+        # fingerprint; the incident resolves when the last one goes.
+        # A resolved alert whose fingerprint the incident never saw
+        # (a sender with no stable per-instance fingerprint) still
+        # resolves the whole incident, as before.
+        firing = [
+            fp for fp, iid in self._incident_by_fingerprint.items() if iid == incident.id
+        ]
+        if alert.fingerprint in firing and len(firing) > 1:
+            del self._incident_by_fingerprint[alert.fingerprint]
+            log.info(
+                "one instance of incident %s recovered; %d still firing",
+                incident.id,
+                len(firing) - 1,
+            )
+            return IngestResult(incident=incident, instance_recovered=True)
         if incident.status is IncidentStatus.OPEN:
             incident.transition(IncidentStatus.TRIAGING)
         incident.transition(IncidentStatus.RESOLVED)

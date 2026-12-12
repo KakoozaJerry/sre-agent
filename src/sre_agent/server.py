@@ -162,23 +162,26 @@ from __future__ import annotations
 
 import json
 import os
+import queue
 import secrets
 import threading
-from datetime import UTC, datetime
+from datetime import UTC, datetime, timedelta
 
 from fastapi import Depends, FastAPI, Header, HTTPException
+from fastapi.responses import PlainTextResponse
 from pydantic import BaseModel, Field
 
 from . import approvals as approvals_module
 from .adapters import AdapterSources, demo_adapter_sources
 from .approvals import (
+    ApprovalDenied,
     ApprovalError,
     PendingAction,
     approve_pending,
     create_pending,
     execute_approved,
 )
-from .audit import AuditLog, evaluate_and_audit, parameters_hash
+from .audit import AuditLog, evaluate_and_audit, parameters_hash, verify_audit_file
 from .ingestion import (
     AlertmanagerPayload,
     GenericAlertPayload,
@@ -190,6 +193,8 @@ from .ingestion import (
 )
 from .logging_config import get_logger
 from .memory import IncidentMemory, demo_incident_memory
+from .metrics import CONTENT_TYPE as METRICS_CONTENT_TYPE
+from .metrics import AgentMetrics
 from .model_backend import DiagnosisBackend
 from .models import Incident, IncidentStatus
 from .policy import (
@@ -201,9 +206,9 @@ from .policy import (
 )
 from .reasoning import ReasoningLoop
 from .runbooks import (
-    DemoWorkloadBackend,
     RunbookError,
     RunbookExecutor,
+    WorkloadBackend,
     build_action,
     demo_runbooks,
 )
@@ -214,6 +219,11 @@ log = get_logger(__name__)
 ENV_API_TOKEN = "SRE_AGENT_API_TOKEN"
 TOKEN_HEADER = "X-SRE-Agent-Token"
 ENV_APPROVER_TOKENS = "SRE_AGENT_APPROVER_TOKENS"
+ENV_BACKGROUND_DIAGNOSIS = "SRE_AGENT_BACKGROUND_DIAGNOSIS"
+# Diagnoses waiting for the background worker, at most. Past this a
+# diagnosis runs inside the request, as it does with no worker, so
+# a flood of alerts slows the sender down instead of growing memory.
+DIAGNOSIS_QUEUE_LIMIT = 1000
 APPROVER_TOKEN_HEADER = "X-SRE-Agent-Approver-Token"
 
 
@@ -225,6 +235,7 @@ def _result_view(result: IngestResult) -> dict[str, object]:
         "duplicate": result.duplicate,
         "grouped": result.grouped,
         "resolved": result.resolved,
+        "instance_recovered": result.instance_recovered,
         "status": incident.status.value if incident else None,
         "diagnosis": incident.diagnosis if incident else None,
     }
@@ -277,13 +288,70 @@ class ApprovalDecisionRequest(BaseModel):
     """
 
 
+# How long a pending action and its decision stay in a running
+# server's memory after its approval window closes (ROADMAP M1.6).
+APPROVAL_RETENTION = timedelta(hours=1)
+
+
+def _check_audit_chain(audit: AuditLog) -> str:
+    """Check a file-backed audit log's hash chain once, at start-up.
+
+    Returns "intact", "broken" or "not_checked" (an in-memory log or
+    a file not written yet). Every problem found is logged as an
+    error, never hidden (ROADMAP M3.4).
+    """
+    path = audit.path
+    if path is None or not path.exists():
+        return "not_checked"
+    problems = verify_audit_file(path)
+    if not problems:
+        log.info("audit log %s: hash chain intact", path)
+        return "intact"
+    for problem in problems[:20]:
+        log.error("audit log %s: %s", path, problem)
+    log.error(
+        "audit log %s: hash chain BROKEN (%d problem(s)); the file may have "
+        "been edited; new records still chain from its last record",
+        path,
+        len(problems),
+    )
+    return "broken"
+
+
+class _PerIncidentLocks:
+    """One lock per incident id, made on first use and dropped on resolve."""
+
+    def __init__(self) -> None:
+        self._locks: dict[str, threading.Lock] = {}
+        self._guard = threading.Lock()
+
+    def get(self, incident_id: str) -> threading.Lock:
+        with self._guard:
+            lock = self._locks.get(incident_id)
+            if lock is None:
+                lock = self._locks[incident_id] = threading.Lock()
+            return lock
+
+    def drop(self, incident_id: str) -> None:
+        with self._guard:
+            self._locks.pop(incident_id, None)
+
+    def __len__(self) -> int:
+        with self._guard:
+            return len(self._locks)
+
+    def __contains__(self, incident_id: object) -> bool:
+        with self._guard:
+            return incident_id in self._locks
+
+
 def _pending_view(
     pending: PendingAction, decisions: dict[str, str]
 ) -> dict[str, object]:
     """One pending action as the API shows it, with its state."""
     if pending.id in decisions:
         status = decisions[pending.id]
-    elif pending.is_expired(datetime.now(UTC)):
+    elif pending.is_expired(approvals_module._utcnow()):
         status = "expired"
     else:
         status = "pending"
@@ -308,12 +376,13 @@ def create_app(
     approver_tokens: dict[str, str] | None = None,
     tool_layer: ToolLayer | None = None,
     approval_policy: EnvironmentPolicy | None = None,
-    runbook_backend: DemoWorkloadBackend | None = None,
+    runbook_backend: WorkloadBackend | None = None,
     audit_log: AuditLog | None = None,
     adapters: AdapterSources | None = None,
     memory: IncidentMemory | None = None,
     diagnosis_backend: DiagnosisBackend | None = None,
     tier3_only: bool = False,
+    background_diagnosis: bool | None = None,
 ) -> FastAPI:
     """Build the webhook app. Pass a store to share or inspect state.
 
@@ -366,13 +435,59 @@ def create_app(
     file and are restored when a server is built on it again.
     With the in-memory store (the default) nothing persists.
 
+    A ``runbook_backend`` that says ``tier2_only`` (the Kubernetes
+    backend, ROADMAP M4.4) is refused at start-up together with a
+    policy that pre-approves anything or with ``tier3_only``.
+
     ``tier3_only`` turns off the approval path: a proposal the
     policy does not allow outright is refused and never becomes
     a pending action, and the approve/reject routes answer 409.
     Only a policy ALLOW — in the hosted demo, the demo Tier 3
     grant — can run an action on such a server.
+
+    ``background_diagnosis`` runs each diagnosis on one worker
+    thread instead of inside the webhook request (ROADMAP M3.3), so
+    a slow diagnosis backend cannot make Alertmanager time out and
+    send the same alerts again. The webhook then answers as soon as
+    the alert is ingested, with the incident still in triage; read
+    the incident later for its diagnosis. Off unless asked for:
+    ``True``, or with ``None`` (the default) the
+    ``SRE_AGENT_BACKGROUND_DIAGNOSIS`` environment variable set to
+    ``1``, ``true`` or ``yes``.
+
+    ``GET /metrics`` (behind the API token like every route but the
+    probes) shows the agent's own counters in the Prometheus text
+    format (see ``metrics.py``). ``GET /ready`` and ``GET /health``
+    need no token and show no incident data. At start-up a
+    file-backed audit log's hash chain is checked; a broken chain is
+    logged as an error and reported by ``/ready``, never hidden
+    (ROADMAP M3.4).
     """
+    if runbook_backend is not None and getattr(runbook_backend, "tier2_only", False):
+        # A backend that changes real workloads (ROADMAP M4.4) runs
+        # only what a named human approved: no Tier 3 grant, no
+        # tier3_only mode.
+        if tier3_only:
+            raise ValueError(
+                "this runbook backend is Tier 2 only; it cannot be used "
+                "with tier3_only=True"
+            )
+        if approval_policy is not None and (
+            approval_policy.granted_tier >= Tier.ACT_WITHIN_BOUNDS
+            or approval_policy.tier3_runbooks
+        ):
+            raise ValueError(
+                "this runbook backend is Tier 2 only; its approval policy "
+                "must not pre-approve any runbook (no Tier 3 grant)"
+            )
     incident_store = store if store is not None else IncidentStore()
+    metrics = AgentMetrics()
+    if background_diagnosis is None:
+        background_diagnosis = os.environ.get(ENV_BACKGROUND_DIAGNOSIS, "").strip().lower() in {
+            "1",
+            "true",
+            "yes",
+        }
     loop = (
         ReasoningLoop(
             tool_layer, adapters=adapters, memory=memory, backend=diagnosis_backend
@@ -384,6 +499,7 @@ def create_app(
         RunbookExecutor(runbook_backend) if runbook_backend is not None else None
     )
     audit = audit_log if audit_log is not None else AuditLog()
+    audit_chain = _check_audit_chain(audit)
     # Restored approvals (a database store hands back what a
     # previous server left; the in-memory store hands back none).
     pendings, decisions = incident_store.load_approvals()
@@ -391,14 +507,17 @@ def create_app(
     # concurrent requests (a double click, a client retry, an approve
     # racing a reject) cannot both decide the same pending action.
     decision_lock = threading.Lock()
-    # Guards every path that runs a fix, from its DIAGNOSED check
-    # through the transition its run makes: a Tier 3 proposal and
-    # an approval alike. Two concurrent proposals (a double click
-    # on the hosted demo), two approvals of different pending fixes
-    # for one incident, or a Tier 3 proposal racing an approval
-    # cannot both pass the check and both run an action against
-    # one incident. Always taken before decision_lock, never after.
-    action_lock = threading.Lock()
+    # Guards every path that runs a fix for one incident, from its
+    # DIAGNOSED check through the transition its run makes: a Tier 3
+    # proposal and an approval alike. Two concurrent proposals (a
+    # double click on the hosted demo), two approvals of different
+    # pending fixes for one incident, or a Tier 3 proposal racing an
+    # approval cannot both pass the check and both run an action
+    # against one incident. One lock per incident (ROADMAP M1.3), so
+    # a slow fix on one incident does not hold up every other one;
+    # the runbook executor serialises runs on the shared workloads
+    # itself. Always taken before decision_lock, never after.
+    action_locks = _PerIncidentLocks()
     # One lock per incident around its diagnosis. Two alerts that
     # group into one incident (two pods firing the same alert) reach
     # diagnose_if_needed concurrently; without this both would see
@@ -406,31 +525,38 @@ def create_app(
     # (duplicate evidence, a second paid model call, and an illegal
     # DIAGNOSED -> DIAGNOSED move), or both would try the
     # ESCALATED -> TRIAGING move and the second would answer 500.
-    diagnose_locks: dict[str, threading.Lock] = {}
-    diagnose_locks_guard = threading.Lock()
+    diagnose_locks = _PerIncidentLocks()
 
-    def _diagnose_lock(incident_id: str) -> threading.Lock:
-        with diagnose_locks_guard:
-            lock = diagnose_locks.get(incident_id)
-            if lock is None:
-                lock = diagnose_locks[incident_id] = threading.Lock()
-            return lock
+    def _forget_resolved(result: IngestResult) -> None:
+        """Drop a resolved incident's locks (ROADMAP M1.6).
 
-    def diagnose_if_needed(result: IngestResult) -> None:
-        """Run the reasoning loop for one ingested alert, if it fits.
-
-        Only two moments are diagnosed: a newly opened incident
-        (still in triage), and a grouped update to an incident that
-        was escalated to a human (sent back to triage for a fresh
-        look). Duplicates, resolved alerts, and incidents already
-        diagnosed or further along keep the record they have.
+        Nothing waits on them any more: a resolved incident is never
+        diagnosed again, and a fix needs a diagnosed incident.
         """
-        if loop is None or result.incident is None:
-            return
-        if result.duplicate or result.resolved:
-            return
-        incident = result.incident
-        with _diagnose_lock(incident.id):
+        if result.resolved and result.incident is not None:
+            diagnose_locks.drop(result.incident.id)
+            action_locks.drop(result.incident.id)
+
+    def _prune_approvals() -> None:
+        """Forget pending actions long past their window (ROADMAP M1.6).
+
+        A pending action and its decision stay visible for
+        ``APPROVAL_RETENTION`` after the approval window closes, so a
+        late double click still gets "already decided" or "expired",
+        then both are dropped from memory. A database store keeps its
+        own rows; this bounds only the running server's memory.
+        """
+        cutoff = approvals_module._utcnow() - APPROVAL_RETENTION
+        with decision_lock:
+            stale = [pid for pid, held in pendings.items() if held.expires_at < cutoff]
+            for pid in stale:
+                del pendings[pid]
+                decisions.pop(pid, None)
+
+    def _diagnose_now(incident: Incident) -> None:
+        """Run the reasoning loop for one incident that needs it."""
+        assert loop is not None
+        with diagnose_locks.get(incident.id):
             if incident.status is IncidentStatus.ESCALATED:
                 incident.transition(IncidentStatus.TRIAGING)
             if incident.status is not IncidentStatus.TRIAGING:
@@ -443,10 +569,90 @@ def create_app(
                     "kept as ingested",
                     incident.id,
                 )
+                outcome = "failed"
+            else:
+                outcome = (
+                    "escalated"
+                    if incident.status is IncidentStatus.ESCALATED
+                    else "diagnosed"
+                )
+            metrics.diagnosis(
+                outcome,
+                (datetime.now(UTC) - incident.created_at).total_seconds(),
+            )
             # The diagnosis (or the triage move that preceded a failed
             # one) changed the record outside ingestion: keep the
             # change through the store, so a database store writes it.
             incident_store.save(incident)
+
+    diagnosis_queue: queue.Queue[Incident] = queue.Queue(maxsize=DIAGNOSIS_QUEUE_LIMIT)
+    worker_state: dict[str, threading.Thread] = {}
+    worker_guard = threading.Lock()
+
+    def _worker() -> None:
+        while True:
+            incident = diagnosis_queue.get()
+            try:
+                _diagnose_now(incident)
+            except Exception:  # pragma: no cover - _diagnose_now logs its own
+                log.exception("background diagnosis worker error")
+            finally:
+                diagnosis_queue.task_done()
+
+    def _ensure_worker() -> None:
+        with worker_guard:
+            thread = worker_state.get("worker")
+            if thread is None or not thread.is_alive():
+                thread = threading.Thread(
+                    target=_worker, name="sre-agent-diagnosis", daemon=True
+                )
+                thread.start()
+                worker_state["worker"] = thread
+
+    def diagnose_if_needed(result: IngestResult) -> None:
+        """Run the reasoning loop for one ingested alert, if it fits.
+
+        Only two moments are diagnosed: a newly opened incident
+        (still in triage), and a grouped update to an incident that
+        was escalated to a human (sent back to triage for a fresh
+        look). Duplicates, resolved alerts, and incidents already
+        diagnosed or further along keep the record they have. With
+        background diagnosis on, the incident is queued for the
+        worker and this returns at once.
+        """
+        if loop is None or result.incident is None:
+            return
+        if result.duplicate or result.resolved or result.instance_recovered:
+            return
+        incident = result.incident
+        if background_diagnosis:
+            _ensure_worker()
+            try:
+                diagnosis_queue.put_nowait(incident)
+                return
+            except queue.Full:
+                log.warning(
+                    "diagnosis queue is full (%d); diagnosing incident %s "
+                    "inside the request",
+                    DIAGNOSIS_QUEUE_LIMIT,
+                    incident.id,
+                )
+        _diagnose_now(incident)
+
+    def _count_alert(result: IngestResult) -> None:
+        if result.incident is None:
+            metrics.alert("nothing_to_close")
+        elif result.created:
+            metrics.alert("created")
+        elif result.duplicate:
+            metrics.alert("duplicate")
+        elif result.grouped:
+            metrics.alert("grouped")
+        elif result.resolved:
+            metrics.alert("resolved")
+        elif result.instance_recovered:
+            metrics.alert("instance_recovered")
+
     token = auth_token
     if token is None:
         token = os.environ.get(ENV_API_TOKEN) or None
@@ -488,6 +694,13 @@ def create_app(
                 "the API token must not be able to approve"
             )
     app = FastAPI(title="sre-agent")
+    # Read-only handles for tests and operators: how many per-incident
+    # locks and pending actions the server is holding (ROADMAP M1.6).
+    app.state.diagnose_locks = diagnose_locks
+    app.state.action_locks = action_locks
+    app.state.pendings = pendings
+    app.state.metrics = metrics
+    app.state.diagnosis_queue = diagnosis_queue
 
     def require_token(
         x_sre_agent_token: str | None = Header(default=None, alias=TOKEN_HEADER),
@@ -507,6 +720,36 @@ def create_app(
     def health() -> dict[str, str]:
         return {"status": "ok"}
 
+    @app.get("/ready")
+    def ready() -> dict[str, object]:
+        """Whether this server can take alerts, and its audit chain.
+
+        No token and no incident data: a probe reads it. A broken
+        audit chain is reported here (and was logged at start-up)
+        but does not make the server unready, because refusing
+        alerts would not repair the file and would hide the
+        incidents it still records.
+        """
+        worker = worker_state.get("worker")
+        return {
+            "status": "ready",
+            "audit_chain": audit_chain,
+            "diagnosis": (
+                "off" if loop is None
+                else "background" if background_diagnosis
+                else "in request"
+            ),
+            "diagnosis_queue": diagnosis_queue.qsize(),
+            "diagnosis_worker_alive": bool(worker and worker.is_alive()),
+        }
+
+    @app.get("/metrics", dependencies=guarded, response_class=PlainTextResponse)
+    def metrics_view() -> PlainTextResponse:
+        return PlainTextResponse(
+            metrics.render(incident_store.list_incidents(), audit.decision_counts()),
+            media_type=METRICS_CONTENT_TYPE,
+        )
+
     @app.post("/webhooks/alertmanager", dependencies=guarded)
     def alertmanager_webhook(payload: AlertmanagerPayload) -> dict[str, object]:
         try:
@@ -517,7 +760,9 @@ def create_app(
         except IngestionLimitError as exc:
             raise HTTPException(status_code=429, detail=str(exc)) from exc
         for result in results:
+            _count_alert(result)
             diagnose_if_needed(result)
+            _forget_resolved(result)
         return {
             "received": len(results),
             "results": [_result_view(r) for r in results],
@@ -534,7 +779,9 @@ def create_app(
             result = incident_store.ingest(normalize_generic(payload))
         except IngestionLimitError as exc:
             raise HTTPException(status_code=429, detail=str(exc)) from exc
+        _count_alert(result)
         diagnose_if_needed(result)
+        _forget_resolved(result)
         return _result_view(result)
 
     @app.get("/incidents", dependencies=guarded)
@@ -620,7 +867,8 @@ def create_app(
         incident = _incident_or_404(incident_id)
         policy, _ = _approvals_or_409()
         assert runbook_backend is not None  # checked by _approvals_or_409
-        with action_lock:
+        _prune_approvals()
+        with action_locks.get(incident.id):
             if incident.status is not IncidentStatus.DIAGNOSED:
                 raise HTTPException(
                     status_code=409,
@@ -715,6 +963,7 @@ def create_app(
     def list_approvals(incident_id: str) -> list[dict[str, object]]:
         _incident_or_404(incident_id)
         _approvals_or_409()
+        _prune_approvals()
         return [
             _pending_view(pending, decisions)
             for pending in pendings.values()
@@ -733,6 +982,20 @@ def create_app(
             default=None, alias=APPROVER_TOKEN_HEADER
         ),
     ) -> dict[str, object]:
+        try:
+            answer = _approve(incident_id, pending_id, x_sre_agent_approver_token)
+        except HTTPException as exc:
+            if exc.status_code in (403, 409, 422):
+                metrics.approval("refused")
+            raise
+        metrics.approval("approved")
+        return answer
+
+    def _approve(
+        incident_id: str,
+        pending_id: str,
+        x_sre_agent_approver_token: str | None,
+    ) -> dict[str, object]:
         incident = _incident_or_404(incident_id)
         policy, executor = _approvals_or_409()
         if tier3_only:
@@ -749,10 +1012,11 @@ def create_app(
         # approval granted just inside its window cannot expire
         # between the two steps.
         moment = approvals_module._utcnow()
-        # The run happens under action_lock too, so a second fix for
-        # this incident cannot pass its DIAGNOSED check while this one
-        # is still running and has not yet moved it to mitigating.
-        with action_lock:
+        # The run happens under the incident's action lock too, so a
+        # second fix for this incident cannot pass its DIAGNOSED check
+        # while this one is still running and has not yet moved it to
+        # mitigating.
+        with action_locks.get(incident.id):
             with decision_lock:
                 if pending.id in decisions:
                     raise HTTPException(
@@ -786,7 +1050,7 @@ def create_app(
                         now=moment,
                     )
                 except ApprovalError as exc:
-                    status_code = 403 if "policy now denies" in str(exc) else 409
+                    status_code = 403 if isinstance(exc, ApprovalDenied) else 409
                     raise HTTPException(
                         status_code=status_code, detail=str(exc)
                     ) from exc
@@ -862,6 +1126,7 @@ def create_app(
             )
             decisions[pending.id] = "rejected"
             incident_store.save_approval(pending, "rejected")
+        metrics.approval("rejected")
         return {
             "pending_id": pending.id,
             "decision": "rejected",

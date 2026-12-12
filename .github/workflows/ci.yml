@@ -56,3 +56,32 @@ jobs:
           .venv/bin/sre-agent injection-check
           .venv/bin/sre-agent tier3-check
           .venv/bin/sre-agent security-check
+
+  kind:
+    # ROADMAP M4.3 and M4.4: the Kubernetes read adapter and the
+    # Tier 2 runbook backend against a real, throwaway kind cluster.
+    # kubectl proxy serves the cluster's API on this machine only
+    # (127.0.0.1), the one plain-http address the agent accepts.
+    name: Kubernetes code against a kind cluster
+    runs-on: ubuntu-latest
+    steps:
+      - uses: actions/checkout@v4
+      - uses: actions/setup-python@v5
+        with:
+          python-version: "3.12"
+      - uses: helm/kind-action@v1
+        with:
+          cluster_name: sre-agent
+      - name: Install
+        run: pip install -e ".[dev]"
+      - name: Start the demo workload
+        run: |
+          kubectl apply -f demo/kind/checkout.yaml
+          kubectl -n shop rollout status deployment/checkout --timeout=180s
+      - name: Kind-cluster tests
+        env:
+          SRE_AGENT_KIND_API: http://127.0.0.1:8001
+        run: |
+          kubectl proxy --address=127.0.0.1 --port=8001 &
+          sleep 3
+          pytest -q tests/test_kind_cluster.py -rs

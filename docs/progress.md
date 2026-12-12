@@ -4,6 +4,29 @@ What has been built, what changed, and what is next. Newest first. Kept delibera
 
 > **Folded on 12 December 2026.** About 515 hourly verification and bookkeeping entries (no code change in them) are folded below to one line per day, because this file had grown past 1.2 MB. Every original entry is kept in the git history: [docs/progress.md at 8a82e3c](https://github.com/KakoozaJerry/sre-agent/blob/8a82e3c6cf048d13551eff0d1b3808c312087fcf/docs/progress.md). New work is tracked in [ROADMAP.md](../ROADMAP.md), and each pull request body is its own record.
 
+## 12 December 2026 — roadmap M4: proof beyond seeded data
+
+- A scoring run can now write each finished step to a file as it goes (`score_backend(..., partial_path=...)`), so a run that dies part-way, like the November Gemini runs, leaves what it finished on disk. The lines carry scores and ids only.
+- The first backend that changes a real cluster: `kubernetes_runbooks.py` restarts (a rollout restart) and scales a Deployment through the Kubernetes API, refuses rollback, and is Tier 2 only: the server will not start with it and any Tier 3 grant. It is tested against a small fake API server here, and a new `kind` job in CI runs it and the read adapter against a real throwaway cluster. Its first run passed: 3 of 3 tests against the real cluster, including a real scale and a real rollout restart.
+- `docs/postmortems/` exists, with its first postmortem (the two November scoring runs that left no score), and `docs/decisions/` has an index.
+- Not done here: the real-model rerun (M4.1) and a recorded real Azure reply (M4.5) both need Abraham.
+- 637 tests pass (3 kind tests skip outside that job); every scored gate is unchanged. Nothing was merged.
+
+## 12 December 2026 — roadmap M3: the agent observes itself
+
+- The agent now has its own metrics at `GET /metrics`, in the format Prometheus reads, written without adding any library: how many incidents are in each state, what happened to each alert, how many diagnoses ended in a diagnosis or an "I don't know", every policy decision, every approval, and a histogram of the time from an incident opening to its diagnosis. That histogram is what turns the plan's "median under 2 minutes" target into a number someone can read.
+- `GET /ready` tells a probe whether the server is up, how diagnosis runs, and whether the audit log's hash chain was intact at start-up. A broken chain is logged as an error and shown there, never hidden.
+- Diagnosis can now run on a worker thread instead of inside the webhook request (`SRE_AGENT_BACKGROUND_DIAGNOSIS=1`), so a slow model cannot make Alertmanager give up and resend. It is off unless asked for, so nothing changes for anyone who reads the diagnosis from the webhook's answer.
+- The Compose demo's Prometheus scrapes the agent and keeps four ready-made series about it. The Compose stack was not started to try them; the tests read the files.
+- 621 tests pass; every scored gate is unchanged. Nothing was merged.
+
+## 12 December 2026 — roadmap M1: safety of automated fixes
+
+- Every open review note on automated fixes is closed (ROADMAP M1.1 to M1.11), each with a test in `tests/test_roadmap_m1.py` or the suites. The biggest: a fix a language model proposes now always waits for a named human, even where a Tier 3 grant would allow the same action, because alert text can steer which runbook a model picks. The reasoning is in [decisions/0001](decisions/0001-model-proposals-need-a-human.md).
+- Alert titles now reach a model fenced on one line and marked as data, the fix proposer sees possible causes by id instead of the model's own diagnosis wording, and two new injection cases send a hostile title through a scripted model that obeys it: nothing runs, forged evidence is refused, the target stays put.
+- Smaller fixes: locks are per incident, old pending actions are forgotten after an hour, one recovered pod no longer closes a grouped incident, the "no shell" probe reads code structure instead of text, a service named `deadlock-monitor` no longer confuses fix selection, and a password containing `@` in a URL is hidden whole.
+- 610 tests pass, style and type checks are clean, every scored gate is unchanged (18/18, regression PASS, injection 8/8 plus 2/2 on the model path, Tier 3 7/7, security 10/10). Nothing was merged.
+
 ## 12 December 2026 — scheduled code review (draft PR)
 
 - A scheduled review found one real gap in the approval flow and fixed it, with a regression test (`tests/test_review_fixes_2026_12_12.py`). Two pending fixes for the same incident (say, a restart and a scale) approved at the same moment could both run: each saw the incident still diagnosed, because the first run had not yet moved it to mitigating. The server now holds one lock from the "still diagnosed?" check through the run and the move to mitigating, on every path that runs a fix (a Tier 3 proposal and an approval alike), so only one fix runs and the other answers 409 with nothing spent.
