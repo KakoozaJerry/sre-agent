@@ -1,0 +1,10 @@
+# Copy to terraform.tfvars and fill in. terraform.tfvars is ignored by git.
+budget_email = "you@example.com"
+
+# Everything below is optional; these are the defaults.
+# region           = "us-west-2"
+# instance_type    = "t3.small"
+# budget_limit_usd = 10
+# auto_stop_hours  = 4
+# git_ref          = "main"
+# enable_bedrock   = false

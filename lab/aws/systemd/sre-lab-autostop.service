@@ -1,0 +1,12 @@
+[Unit]
+Description=sre-agent lab: stop this instance after AUTO_STOP_HOURS (a cost guard)
+After=multi-user.target
+
+[Service]
+Type=oneshot
+RemainAfterExit=yes
+EnvironmentFile=/etc/sre-agent-lab/autostop.env
+ExecStart=/bin/bash /opt/sre-agent/lab/aws/scripts/autostop.sh
+
+[Install]
+WantedBy=multi-user.target

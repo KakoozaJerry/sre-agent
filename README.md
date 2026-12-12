@@ -110,6 +110,7 @@ for later work. Current numbers live in
 - [docs/runbook-authoring-guide.md](docs/runbook-authoring-guide.md) — writing a new runbook: the four places that must agree, honest blast-radius counting, and the tests it must have.
 - [docs/evaluation.md](docs/evaluation.md) — the evaluation harness: the eighteen scenarios, what is scored, and what is not scored yet.
 - [docs/demo.md](docs/demo.md) — the demo environment: what runs, how to start it, and how to break it on purpose.
+- [lab/aws/README.md](lab/aws/README.md) — an AWS test lab for your own account: one small EC2 instance with k3s, Prometheus and the agent, five faults to inject, the cost (about $0.03 an hour running) and the teardown.
 - [docs/hosted-demo.md](docs/hosted-demo.md) — the public-safe hosted demo mode (Phase 10): a token is required with no fallback, seeded demo data only, the Tier 3 demo grant is the only action that can run, and the ingestion caps stay on. It also carries the deployment package: Render on the free plan ($0, named before anything is paid for), the `render.yaml` Blueprint and `Dockerfile.hosted`, deployed on Render's free plan at https://sre-agent-demo.onrender.com.
 - [docs/how-it-works.md](docs/how-it-works.md) — the whole system explained simply.
 - [docs/architecture.md](docs/architecture.md) — the technical design.

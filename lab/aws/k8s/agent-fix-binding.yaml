@@ -1,0 +1,35 @@
+# Turning fixes on (not applied at boot). Apply with
+# `lab.sh enable-fixes`, remove with `lab.sh disable-fixes`.
+#
+# These are the only writes the Tier 2 Kubernetes runbook backend
+# makes: a merge patch on the checkout deployment (rollout restart)
+# and on its scale subresource (scale). Even with this bound, every
+# fix still needs a named human's approval in the agent.
+apiVersion: rbac.authorization.k8s.io/v1
+kind: Role
+metadata:
+  name: sre-agent-fix
+  namespace: shop
+rules:
+  - apiGroups: ["apps"]
+    resources: ["deployments"]
+    resourceNames: ["checkout"]
+    verbs: ["patch"]
+  - apiGroups: ["apps"]
+    resources: ["deployments/scale"]
+    resourceNames: ["checkout"]
+    verbs: ["get", "patch"]
+---
+apiVersion: rbac.authorization.k8s.io/v1
+kind: RoleBinding
+metadata:
+  name: sre-agent-fix
+  namespace: shop
+roleRef:
+  apiGroup: rbac.authorization.k8s.io
+  kind: Role
+  name: sre-agent-fix
+subjects:
+  - kind: ServiceAccount
+    name: sre-agent
+    namespace: shop

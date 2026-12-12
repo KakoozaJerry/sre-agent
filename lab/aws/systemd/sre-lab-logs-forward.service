@@ -1,0 +1,14 @@
+[Unit]
+Description=sre-agent lab: checkout's log lines on 127.0.0.1:18000 (kubectl port-forward)
+After=k3s.service
+Requires=k3s.service
+
+[Service]
+# The lab harness, not the agent: this forward uses the cluster's
+# admin kubeconfig. It reconnects whenever the checkout pod changes.
+ExecStart=/usr/local/bin/kubectl --kubeconfig /etc/rancher/k3s/k3s.yaml -n shop port-forward --address 127.0.0.1 svc/checkout 18000:8000
+Restart=always
+RestartSec=2
+
+[Install]
+WantedBy=multi-user.target

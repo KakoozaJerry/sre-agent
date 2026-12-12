@@ -14,7 +14,15 @@ the scored suites did not verify.
 
 ## [Unreleased]
 
-Nothing yet.
+### Added
+
+- An AWS test lab in `lab/aws/`: Terraform for one EC2 instance
+  (no inbound ports, Session Manager access, IMDSv2, budget alarm,
+  auto-stop) running k3s, the checkout service, Prometheus,
+  Alertmanager and the agent, with five faults to inject and the
+  diagnosis each one should get. The agent stays diagnose-only
+  until the operator turns fixes on. Tested in
+  `tests/test_lab_aws.py`; not yet run in a real AWS account.
 
 ## [0.3.0] — 2026-12-12
 

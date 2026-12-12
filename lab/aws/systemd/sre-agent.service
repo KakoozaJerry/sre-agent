@@ -1,0 +1,21 @@
+[Unit]
+Description=sre-agent lab: the agent itself, on 127.0.0.1:8080
+After=network-online.target sre-lab-kube-proxy.service sre-lab-logs-forward.service
+Wants=network-online.target
+
+[Service]
+User=sreagent
+Group=sreagent
+EnvironmentFile=/etc/sre-agent-lab/agent.env
+WorkingDirectory=/var/lib/sre-agent
+ExecStart=/opt/sre-agent/.venv/bin/uvicorn --app-dir /opt/sre-agent/lab/aws/agent --factory lab_app:create_lab_app --host 127.0.0.1 --port 8080
+Restart=on-failure
+RestartSec=3
+NoNewPrivileges=true
+ProtectSystem=strict
+ReadWritePaths=/var/lib/sre-agent
+ProtectHome=true
+PrivateTmp=true
+
+[Install]
+WantedBy=multi-user.target
