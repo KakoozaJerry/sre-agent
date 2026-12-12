@@ -13,6 +13,17 @@ Prometheus metrics, the checkout service's own logs, Kubernetes pod
 status, and Alertmanager webhooks. The agent itself needs no AWS
 permissions.
 
+![Architecture of the AWS test lab: one EC2 instance in its own VPC, reached only through Session Manager, running k3s with the checkout service and load generator, Prometheus and Alertmanager, and the agent on the host](diagram/sre-agent-aws-lab-architecture.png)
+
+The diagram shows everything `terraform/` creates, using the official
+AWS Architecture Icons; the numbers follow one test run. It is also in
+[diagram/](diagram/) as an SVG and as a draw.io file
+(`sre-agent-aws-lab-architecture.drawio`), which diagrams.net opens and
+can export to Visio (File > Export as > VSDX). If you change the
+Terraform, update the diagram in the same pull request.
+
+The same layout in text:
+
 ```
 your laptop ──SSM port forward──▶ EC2 (no inbound ports)
                                    ├─ k3s: shop/checkout, shop/loadgen

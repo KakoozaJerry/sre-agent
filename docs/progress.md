@@ -10,6 +10,11 @@ What has been built, what changed, and what is next. Newest first. Kept delibera
 - One command scores a model: `sre-agent check bedrock --model-id <id> --region <region>`. It runs the 18 chaos scenarios, the regression gate and the injection set with that model, writes every step and every call's token counts to `evaluation/runs/` as it goes, and prints the cost at the prices you give it.
 - Throttled calls are retried with backoff. Every test uses a fake Bedrock, so nothing was called or spent. No real model has been scored yet; that is M4.9. Nothing was merged.
 
+## 12 December 2026 — a diagram of the AWS test lab
+
+- `lab/aws/diagram/` holds an architecture diagram of everything the lab's Terraform creates: the VPC and public subnet, the security group with no inbound rules, the EC2 instance with k3s, Prometheus, Alertmanager and the agent, the IAM role, the budget alerts, the auto-stop, and Bedrock as an optional, off-by-default piece. It uses the official AWS Architecture Icons and comes as a PNG, an SVG and a draw.io file.
+- The lab README now shows it at the top, and the README's document list links it. The Terraform did not change. Nothing was merged.
+
 ## 12 December 2026 — an AWS test lab (roadmap M4.7)
 
 - `lab/aws/` sets up a small lab in your own AWS account with Terraform: one EC2 instance, no open inbound port (Session Manager only), running k3s, the checkout sample service, a load generator, Prometheus, Alertmanager and the agent. It stops itself 4 hours after each boot and comes with a monthly budget alarm. Running, it costs about $0.03 an hour on t3.small (us-west-2 prices read 12 December 2026); stopped, about $1.60 a month.
