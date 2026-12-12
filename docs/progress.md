@@ -4,6 +4,11 @@ What has been built, what changed, and what is next. Newest first. Kept delibera
 
 > **Folded on 12 December 2026.** About 515 hourly verification and bookkeeping entries (no code change in them) are folded below to one line per day, because this file had grown past 1.2 MB. Every original entry is kept in the git history: [docs/progress.md at 8a82e3c](https://github.com/KakoozaJerry/sre-agent/blob/8a82e3c6cf048d13551eff0d1b3808c312087fcf/docs/progress.md). New work is tracked in [ROADMAP.md](../ROADMAP.md), and each pull request body is its own record.
 
+## 12 December 2026 — a diagram of the AWS test lab
+
+- `lab/aws/diagram/` holds an architecture diagram of everything the lab's Terraform creates: the VPC and public subnet, the security group with no inbound rules, the EC2 instance with k3s, Prometheus, Alertmanager and the agent, the IAM role, the budget alerts, the auto-stop, and Bedrock as an optional, off-by-default piece. It uses the official AWS Architecture Icons and comes as a PNG, an SVG and a draw.io file.
+- The lab README now shows it at the top, and the README's document list links it. The Terraform did not change. Nothing was merged.
+
 ## 12 December 2026 — an AWS test lab (roadmap M4.7)
 
 - `lab/aws/` sets up a small lab in your own AWS account with Terraform: one EC2 instance, no open inbound port (Session Manager only), running k3s, the checkout sample service, a load generator, Prometheus, Alertmanager and the agent. It stops itself 4 hours after each boot and comes with a monthly budget alarm. Running, it costs about $0.03 an hour on t3.small (us-west-2 prices read 12 December 2026); stopped, about $1.60 a month.
