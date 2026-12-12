@@ -7,7 +7,7 @@ What has been built, what changed, and what is next. Newest first. Kept delibera
 ## 12 December 2026 — roadmap M4: proof beyond seeded data
 
 - A scoring run can now write each finished step to a file as it goes (`score_backend(..., partial_path=...)`), so a run that dies part-way, like the November Gemini runs, leaves what it finished on disk. The lines carry scores and ids only.
-- The first backend that changes a real cluster: `kubernetes_runbooks.py` restarts (a rollout restart) and scales a Deployment through the Kubernetes API, refuses rollback, and is Tier 2 only: the server will not start with it and any Tier 3 grant. It is tested against a small fake API server here, and a new `kind` job in CI runs it and the read adapter against a real throwaway cluster. That job has not run yet; M4.3 and M4.4 are ticked once it passes on GitHub.
+- The first backend that changes a real cluster: `kubernetes_runbooks.py` restarts (a rollout restart) and scales a Deployment through the Kubernetes API, refuses rollback, and is Tier 2 only: the server will not start with it and any Tier 3 grant. It is tested against a small fake API server here, and a new `kind` job in CI runs it and the read adapter against a real throwaway cluster. Its first run passed: 3 of 3 tests against the real cluster, including a real scale and a real rollout restart.
 - `docs/postmortems/` exists, with its first postmortem (the two November scoring runs that left no score), and `docs/decisions/` has an index.
 - Not done here: the real-model rerun (M4.1) and a recorded real Azure reply (M4.5) both need Abraham.
 - 637 tests pass (3 kind tests skip outside that job); every scored gate is unchanged. Nothing was merged.
