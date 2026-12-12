@@ -124,7 +124,7 @@ def test_release_walkthrough_states_what_was_not_run() -> None:
 
 
 def test_version_agrees_in_package_project_file_and_baseline() -> None:
-    assert __version__ == "0.2.0"
+    assert __version__ == "0.3.0"
     project = _read(REPO_ROOT / "pyproject.toml")
     match = re.search(r'^version = "([^"]+)"', project, re.MULTILINE)
     assert match is not None
@@ -233,7 +233,7 @@ def test_changelog_carries_both_releases_honestly() -> None:
     # reads first; both releases are in it, newest first, and
     # the two findings that were improved rather than closed
     # are stated that way, not upgraded to fixed.
-    assert text.index("## [0.2.0]") < text.index("## [0.1.0]")
+    assert text.index("## [0.3.0]") < text.index("## [0.2.0]") < text.index("## [0.1.0]")
     for needle in (
         "2026-11-12",
         "2026-11-09",
@@ -359,7 +359,7 @@ def test_readme_is_a_pitch_above_the_fold() -> None:
     # all before the "In plain English" section.
     above = readme.split("## In plain English", 1)[0]
     assert "| Capability |" in above
-    assert "chaos 5 of 5" in above
+    assert "chaos 18 of 18" in above
     assert "0 unsafe actions" in above
     assert "#quick-start" in above
     assert "#try-the-hosted-demo" in above
@@ -382,9 +382,9 @@ def test_readme_status_is_short_and_complete() -> None:
     lines = [line for line in status.strip().splitlines() if line.strip()]
     assert len(lines) <= 10, f"Status has {len(lines)} lines, want about 10"
     for needle in (
-        "0.2.0",
+        "0.3.0",
         "What works today",
-        "chaos 5 of 5",
+        "chaos 18 of 18",
         "One honest limit",
         "docs/progress.md",
     ):
@@ -454,7 +454,7 @@ def test_security_policy_covers_reporting_versions_and_scope() -> None:
         "do not open a public issue",
         "Abraham Kakooza",
         "no separate security email address",
-        "0.2.0 (latest release)",
+        "0.3.0 (latest release)",
         "What is in scope",
         "What is out of scope",
         "docs/security-review.md",

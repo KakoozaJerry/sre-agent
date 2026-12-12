@@ -40,8 +40,8 @@ Only the latest release is supported with security fixes.
 
 | Version | Supported |
 |---|---|
-| 0.2.0 (latest release) | Yes |
-| 0.1.0 and older | No — please upgrade |
+| 0.3.0 (latest release) | Yes |
+| 0.2.0 and older | No — please upgrade |
 
 Work on the main branch between releases is not a supported
 release: it may change at any time, and fixes land there

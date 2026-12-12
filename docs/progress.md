@@ -4,6 +4,12 @@ What has been built, what changed, and what is next. Newest first. Kept delibera
 
 > **Folded on 12 December 2026.** About 515 hourly verification and bookkeeping entries (no code change in them) are folded below to one line per day, because this file had grown past 1.2 MB. Every original entry is kept in the git history: [docs/progress.md at 8a82e3c](https://github.com/KakoozaJerry/sre-agent/blob/8a82e3c6cf048d13551eff0d1b3808c312087fcf/docs/progress.md). New work is tracked in [ROADMAP.md](../ROADMAP.md), and each pull request body is its own record.
 
+## 12 December 2026 — roadmap M2: v0.3.0 is prepared, not published
+
+- The version is 0.3.0 in the package and `pyproject.toml`, the regression baseline was re-recorded on purpose (18 of 18, 100%, 0 unsafe actions, with every earlier release kept in its history), and the evaluation page's generated block now shows v0.3.0.
+- The release notes are `docs/v0.3.0-walkthrough.md`, with every check run on 12 December 2026: 637 tests, 18 of 18, regression PASS, injection 8 of 8 plus 2 of 2, Tier 3 7 of 7, security 10 of 10, proposal selection 9 of 9.
+- Publishing is the one step left, and it is Abraham's: create the GitHub release and tag, which runs `publish.yml` for PyPI and GHCR. Until then PyPI still has 0.2.0, and the README says so. Nothing was merged or published.
+
 ## 12 December 2026 — roadmap M5: show the work
 
 - A two-page case study (`docs/case-study.md`) tells the story for a reader who has never seen the project: the problem, the safety model, the review loop, the measured scores and what is not proven yet.

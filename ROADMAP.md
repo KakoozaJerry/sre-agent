@@ -118,10 +118,15 @@ of Phases 0–12. It is not the place for new work items.
 
 ### M2: Release v0.3.0
 
-- [ ] **M2.1** Release notes `docs/v0.3.0-walkthrough.md` with
+- [x] **M2.1** Release notes `docs/v0.3.0-walkthrough.md` with
   the scores measured on release day. Needs M0.1 and M1.1–M1.2.
-- [ ] **M2.2** Bump the version, re-record the regression
+  *Done: scores measured 12 December 2026 on the prepared
+  release; rerun the checks on the tag if it is published
+  later.*
+- [x] **M2.2** Bump the version, re-record the regression
   baseline on purpose, regenerate the evaluation page block.
+  *Done: 0.3.0, baseline 18 of 18 recorded 2026-12-12, page
+  block regenerated.*
 - [ ] **M2.3** *(Abraham)* Publish the GitHub release and tag;
   `publish.yml` then ships PyPI and GHCR. Read back
   `pip index versions sre-agent-cli` afterwards.
