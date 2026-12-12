@@ -72,42 +72,49 @@ of Phases 0–12. It is not the place for new work items.
 
 ### M1: Safety of automated fixes (close the open review notes)
 
-- [ ] **M1.1** A model-originated proposal always needs a named
+- [x] **M1.1** A model-originated proposal always needs a named
   human, even under a Tier 3 grant. Today `submit_model_proposal`
   runs an ALLOW decision straight away, so alert text that
   steers the model can choose which allow-listed runbook runs
   (PR #9, High note 1). Done when a test shows a Tier 3 ALLOW
   from the model channel becomes a pending approval.
-- [ ] **M1.2** Fence untrusted text in model prompts: send the
+- [x] **M1.2** Fence untrusted text in model prompts: send the
   alert title inside clear delimiters (or leave it out), and
   give the proposer hypothesis ids instead of the model's own
   diagnosis prose. Fix the `model_backend.py` docstring that
   says alert text cannot add an instruction. Add alert-title
   cases to the injection suite that go through the model path.
-- [ ] **M1.3** Replace the server-wide `action_lock` with a
+  Done 12 December 2026: the title is fenced on one line, the
+  proposer gets hypothesis ids with the evidence behind each, and
+  two model-path cases are scored beside the eight telemetry
+  cases.
+- [x] **M1.3** Replace the server-wide `action_lock` with a
   per-incident lock, keeping PR #17's one-fix-per-incident
-  guarantee (PR #17 note 1).
-- [ ] **M1.4** Add `ApprovalDenied(ApprovalError)` for policy
+  guarantee (PR #17 note 1). The runbook executor now serialises
+  runs itself, so two incidents on one workload cannot lose a
+  change.
+- [x] **M1.4** Add `ApprovalDenied(ApprovalError)` for policy
   denials and pick 403 by type, not by matching message text
   (PR #14 note 3, #15 note 5, #17 note 3).
-- [ ] **M1.5** Use one clock: `_pending_view` reads
+- [x] **M1.5** Use one clock: `_pending_view` reads
   `approvals._utcnow()` like the approve route (PR #17 note 4).
-- [ ] **M1.6** Prune decided and expired entries from `pendings`,
+- [x] **M1.6** Prune decided and expired entries from `pendings`,
   `decisions` and `diagnose_locks`, and drop an incident's lock
   when it resolves (PR #12 note 5, #15 note 4, #17 note 2).
-- [ ] **M1.7** One recovered instance must not resolve a whole
+- [x] **M1.7** One recovered instance must not resolve a whole
   grouped incident: drop only that fingerprint, and resolve when
   none is left (PR #15 note 1).
-- [ ] **M1.8** Make the "no shell" security probe an AST scan of
+- [x] **M1.8** Make the "no shell" security probe an AST scan of
   imports and calls, so `from os import system`, `os.exec*`,
   `os.spawn*` and `pty` are caught (PR #15 note 7).
-- [ ] **M1.9** The proposal selector ignores keywords inside the
+- [x] **M1.9** The proposal selector ignores keywords inside the
   service name (`deadlock-monitor`) (PR #15 note 8).
-- [ ] **M1.10** Redact a URL password that contains `@`
+- [x] **M1.10** Redact a URL password that contains `@`
   (`amqp://u:p@ss@host`) (PR #15 note 10).
-- [ ] **M1.11** Decide whether the model sees the alert's own
+- [x] **M1.11** Decide whether the model sees the alert's own
   evidence record, then make the code and the `BackendContext`
-  docstring agree (PR #15 note 9).
+  docstring agree (PR #15 note 9). Decided: it does not; the
+  model sees the alert only as the fenced title.
 
 ### M2: Release v0.3.0
 

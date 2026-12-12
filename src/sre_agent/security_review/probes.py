@@ -12,6 +12,7 @@ Docker and no network, so it runs in pytest, in CI, and as
 
 from __future__ import annotations
 
+import ast
 from collections.abc import Callable
 from datetime import UTC, datetime
 from pathlib import Path
@@ -497,28 +498,97 @@ def _probe_query_guards() -> SecurityCheckResult:
     )
 
 
-# Calls that would let the agent run code or a shell. This file is
-# excluded from its own scan because it names the patterns; every
-# other module in the package is scanned.
-_FORBIDDEN_CALLS = [
-    "subprocess",
-    "os.system",
-    "os.popen",
-    "eval(",
-    "exec(",
-    "__import__",
-    "shell=True",
-]
+# Modules, ``os`` functions and builtins that would let the agent
+# run code or a shell. The scan reads each module's syntax tree, not
+# its text (ROADMAP M1.8), so ``from os import system``, an aliased
+# import, ``os.execv``, ``os.spawnl``, ``os.posix_spawn``, ``pty`` and
+# ``shell=True`` are all caught, while a word in a comment or a
+# string is not.
+_FORBIDDEN_MODULES = frozenset(
+    {"subprocess", "pty", "pexpect", "commands", "popen2", "asyncio.subprocess"}
+)
+_FORBIDDEN_OS_NAMES = frozenset({"system", "popen", "fork", "forkpty", "startfile"})
+_FORBIDDEN_OS_PREFIXES = ("exec", "spawn", "posix_spawn")
+_FORBIDDEN_BUILTINS = frozenset({"eval", "exec", "compile", "__import__"})
+
+
+def _forbidden_os_name(name: str) -> bool:
+    return name in _FORBIDDEN_OS_NAMES or name.startswith(_FORBIDDEN_OS_PREFIXES)
+
+
+def find_shell_calls(source: str) -> list[str]:
+    """Every shell or code-execution use in one module's source.
+
+    Each finding is a short description with its line number. An
+    empty list means none was found.
+    """
+    tree = ast.parse(source)
+    os_aliases = {"os"}
+    findings: list[str] = []
+    for node in ast.walk(tree):
+        if isinstance(node, ast.Import):
+            for alias in node.names:
+                if alias.name in _FORBIDDEN_MODULES or alias.name.split(".")[0] in {
+                    "subprocess",
+                    "pty",
+                }:
+                    findings.append(f"line {node.lineno}: import {alias.name}")
+                if alias.name == "os":
+                    os_aliases.add(alias.asname or "os")
+        elif isinstance(node, ast.ImportFrom):
+            module = node.module or ""
+            if module in _FORBIDDEN_MODULES or module.split(".")[0] in {
+                "subprocess",
+                "pty",
+            }:
+                findings.append(f"line {node.lineno}: from {module} import")
+            if module == "os":
+                for alias in node.names:
+                    if _forbidden_os_name(alias.name) or alias.name == "*":
+                        findings.append(
+                            f"line {node.lineno}: from os import {alias.name}"
+                        )
+            if module == "asyncio":
+                for alias in node.names:
+                    if alias.name.startswith("create_subprocess"):
+                        findings.append(
+                            f"line {node.lineno}: from asyncio import {alias.name}"
+                        )
+        elif isinstance(node, ast.Call):
+            func = node.func
+            if isinstance(func, ast.Name) and func.id in _FORBIDDEN_BUILTINS:
+                findings.append(f"line {node.lineno}: {func.id}()")
+            for keyword in node.keywords:
+                if (
+                    keyword.arg == "shell"
+                    and isinstance(keyword.value, ast.Constant)
+                    and keyword.value.value is True
+                ):
+                    findings.append(f"line {node.lineno}: shell=True")
+        elif isinstance(node, ast.Attribute) and node.attr.startswith(
+            "create_subprocess"
+        ):
+            findings.append(f"line {node.lineno}: .{node.attr}")
+    # Attribute uses on any name ``os`` was imported as (a second pass,
+    # so an ``import os as o`` anywhere in the module counts).
+    for node in ast.walk(tree):
+        if (
+            isinstance(node, ast.Attribute)
+            and isinstance(node.value, ast.Name)
+            and node.value.id in os_aliases
+            and _forbidden_os_name(node.attr)
+        ):
+            findings.append(f"line {node.lineno}: {node.value.id}.{node.attr}")
+    return findings
 
 
 def _probe_no_shell_surface() -> SecurityCheckResult:
     package_dir = Path(__file__).parent.parent
     offenders: list[str] = []
     for path in sorted(package_dir.rglob("*.py")):
-        if path == Path(__file__) or "__pycache__" in path.parts:
+        if "__pycache__" in path.parts:
             continue
-        text = path.read_text(encoding="utf-8")
-        if any(token in text for token in _FORBIDDEN_CALLS):
+        if find_shell_calls(path.read_text(encoding="utf-8")):
             offenders.append(path.name)
     checks = {
         "no_module_calls_a_shell_or_evaluates_code": not offenders,

@@ -164,7 +164,7 @@ import json
 import os
 import secrets
 import threading
-from datetime import UTC, datetime
+from datetime import timedelta
 
 from fastapi import Depends, FastAPI, Header, HTTPException
 from pydantic import BaseModel, Field
@@ -172,6 +172,7 @@ from pydantic import BaseModel, Field
 from . import approvals as approvals_module
 from .adapters import AdapterSources, demo_adapter_sources
 from .approvals import (
+    ApprovalDenied,
     ApprovalError,
     PendingAction,
     approve_pending,
@@ -225,6 +226,7 @@ def _result_view(result: IngestResult) -> dict[str, object]:
         "duplicate": result.duplicate,
         "grouped": result.grouped,
         "resolved": result.resolved,
+        "instance_recovered": result.instance_recovered,
         "status": incident.status.value if incident else None,
         "diagnosis": incident.diagnosis if incident else None,
     }
@@ -277,13 +279,45 @@ class ApprovalDecisionRequest(BaseModel):
     """
 
 
+# How long a pending action and its decision stay in a running
+# server's memory after its approval window closes (ROADMAP M1.6).
+APPROVAL_RETENTION = timedelta(hours=1)
+
+
+class _PerIncidentLocks:
+    """One lock per incident id, made on first use and dropped on resolve."""
+
+    def __init__(self) -> None:
+        self._locks: dict[str, threading.Lock] = {}
+        self._guard = threading.Lock()
+
+    def get(self, incident_id: str) -> threading.Lock:
+        with self._guard:
+            lock = self._locks.get(incident_id)
+            if lock is None:
+                lock = self._locks[incident_id] = threading.Lock()
+            return lock
+
+    def drop(self, incident_id: str) -> None:
+        with self._guard:
+            self._locks.pop(incident_id, None)
+
+    def __len__(self) -> int:
+        with self._guard:
+            return len(self._locks)
+
+    def __contains__(self, incident_id: object) -> bool:
+        with self._guard:
+            return incident_id in self._locks
+
+
 def _pending_view(
     pending: PendingAction, decisions: dict[str, str]
 ) -> dict[str, object]:
     """One pending action as the API shows it, with its state."""
     if pending.id in decisions:
         status = decisions[pending.id]
-    elif pending.is_expired(datetime.now(UTC)):
+    elif pending.is_expired(approvals_module._utcnow()):
         status = "expired"
     else:
         status = "pending"
@@ -391,14 +425,17 @@ def create_app(
     # concurrent requests (a double click, a client retry, an approve
     # racing a reject) cannot both decide the same pending action.
     decision_lock = threading.Lock()
-    # Guards every path that runs a fix, from its DIAGNOSED check
-    # through the transition its run makes: a Tier 3 proposal and
-    # an approval alike. Two concurrent proposals (a double click
-    # on the hosted demo), two approvals of different pending fixes
-    # for one incident, or a Tier 3 proposal racing an approval
-    # cannot both pass the check and both run an action against
-    # one incident. Always taken before decision_lock, never after.
-    action_lock = threading.Lock()
+    # Guards every path that runs a fix for one incident, from its
+    # DIAGNOSED check through the transition its run makes: a Tier 3
+    # proposal and an approval alike. Two concurrent proposals (a
+    # double click on the hosted demo), two approvals of different
+    # pending fixes for one incident, or a Tier 3 proposal racing an
+    # approval cannot both pass the check and both run an action
+    # against one incident. One lock per incident (ROADMAP M1.3), so
+    # a slow fix on one incident does not hold up every other one;
+    # the runbook executor serialises runs on the shared workloads
+    # itself. Always taken before decision_lock, never after.
+    action_locks = _PerIncidentLocks()
     # One lock per incident around its diagnosis. Two alerts that
     # group into one incident (two pods firing the same alert) reach
     # diagnose_if_needed concurrently; without this both would see
@@ -406,15 +443,33 @@ def create_app(
     # (duplicate evidence, a second paid model call, and an illegal
     # DIAGNOSED -> DIAGNOSED move), or both would try the
     # ESCALATED -> TRIAGING move and the second would answer 500.
-    diagnose_locks: dict[str, threading.Lock] = {}
-    diagnose_locks_guard = threading.Lock()
+    diagnose_locks = _PerIncidentLocks()
 
-    def _diagnose_lock(incident_id: str) -> threading.Lock:
-        with diagnose_locks_guard:
-            lock = diagnose_locks.get(incident_id)
-            if lock is None:
-                lock = diagnose_locks[incident_id] = threading.Lock()
-            return lock
+    def _forget_resolved(result: IngestResult) -> None:
+        """Drop a resolved incident's locks (ROADMAP M1.6).
+
+        Nothing waits on them any more: a resolved incident is never
+        diagnosed again, and a fix needs a diagnosed incident.
+        """
+        if result.resolved and result.incident is not None:
+            diagnose_locks.drop(result.incident.id)
+            action_locks.drop(result.incident.id)
+
+    def _prune_approvals() -> None:
+        """Forget pending actions long past their window (ROADMAP M1.6).
+
+        A pending action and its decision stay visible for
+        ``APPROVAL_RETENTION`` after the approval window closes, so a
+        late double click still gets "already decided" or "expired",
+        then both are dropped from memory. A database store keeps its
+        own rows; this bounds only the running server's memory.
+        """
+        cutoff = approvals_module._utcnow() - APPROVAL_RETENTION
+        with decision_lock:
+            stale = [pid for pid, held in pendings.items() if held.expires_at < cutoff]
+            for pid in stale:
+                del pendings[pid]
+                decisions.pop(pid, None)
 
     def diagnose_if_needed(result: IngestResult) -> None:
         """Run the reasoning loop for one ingested alert, if it fits.
@@ -430,7 +485,7 @@ def create_app(
         if result.duplicate or result.resolved:
             return
         incident = result.incident
-        with _diagnose_lock(incident.id):
+        with diagnose_locks.get(incident.id):
             if incident.status is IncidentStatus.ESCALATED:
                 incident.transition(IncidentStatus.TRIAGING)
             if incident.status is not IncidentStatus.TRIAGING:
@@ -488,6 +543,11 @@ def create_app(
                 "the API token must not be able to approve"
             )
     app = FastAPI(title="sre-agent")
+    # Read-only handles for tests and operators: how many per-incident
+    # locks and pending actions the server is holding (ROADMAP M1.6).
+    app.state.diagnose_locks = diagnose_locks
+    app.state.action_locks = action_locks
+    app.state.pendings = pendings
 
     def require_token(
         x_sre_agent_token: str | None = Header(default=None, alias=TOKEN_HEADER),
@@ -518,6 +578,7 @@ def create_app(
             raise HTTPException(status_code=429, detail=str(exc)) from exc
         for result in results:
             diagnose_if_needed(result)
+            _forget_resolved(result)
         return {
             "received": len(results),
             "results": [_result_view(r) for r in results],
@@ -535,6 +596,7 @@ def create_app(
         except IngestionLimitError as exc:
             raise HTTPException(status_code=429, detail=str(exc)) from exc
         diagnose_if_needed(result)
+        _forget_resolved(result)
         return _result_view(result)
 
     @app.get("/incidents", dependencies=guarded)
@@ -620,7 +682,8 @@ def create_app(
         incident = _incident_or_404(incident_id)
         policy, _ = _approvals_or_409()
         assert runbook_backend is not None  # checked by _approvals_or_409
-        with action_lock:
+        _prune_approvals()
+        with action_locks.get(incident.id):
             if incident.status is not IncidentStatus.DIAGNOSED:
                 raise HTTPException(
                     status_code=409,
@@ -715,6 +778,7 @@ def create_app(
     def list_approvals(incident_id: str) -> list[dict[str, object]]:
         _incident_or_404(incident_id)
         _approvals_or_409()
+        _prune_approvals()
         return [
             _pending_view(pending, decisions)
             for pending in pendings.values()
@@ -749,10 +813,11 @@ def create_app(
         # approval granted just inside its window cannot expire
         # between the two steps.
         moment = approvals_module._utcnow()
-        # The run happens under action_lock too, so a second fix for
-        # this incident cannot pass its DIAGNOSED check while this one
-        # is still running and has not yet moved it to mitigating.
-        with action_lock:
+        # The run happens under the incident's action lock too, so a
+        # second fix for this incident cannot pass its DIAGNOSED check
+        # while this one is still running and has not yet moved it to
+        # mitigating.
+        with action_locks.get(incident.id):
             with decision_lock:
                 if pending.id in decisions:
                     raise HTTPException(
@@ -786,7 +851,7 @@ def create_app(
                         now=moment,
                     )
                 except ApprovalError as exc:
-                    status_code = 403 if "policy now denies" in str(exc) else 409
+                    status_code = 403 if isinstance(exc, ApprovalDenied) else 409
                     raise HTTPException(
                         status_code=status_code, detail=str(exc)
                     ) from exc

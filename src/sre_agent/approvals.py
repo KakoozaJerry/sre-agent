@@ -66,6 +66,15 @@ class ApprovalError(ValueError):
     """An approval that must not go ahead, with a plain reason."""
 
 
+class ApprovalDenied(ApprovalError):
+    """The policy engine denies the action at approval time.
+
+    A subclass, so callers that catch ``ApprovalError`` still catch
+    it, while the server can answer 403 (forbidden by policy) rather
+    than 409 by its type instead of by the wording of its message.
+    """
+
+
 class PendingAction(BaseModel):
     """One proposal waiting for a human, exactly as it was proposed."""
 
@@ -76,6 +85,12 @@ class PendingAction(BaseModel):
     created_at: datetime = Field(default_factory=_utcnow)
     expires_at: datetime
     parameters_hash: str
+    # True when the proposal came from a language model. Such a
+    # proposal always waits for a named human, even where the
+    # environment's Tier 3 grant would allow the same action
+    # outright: alert text that steers a model must never be able
+    # to choose, on its own, which runbook runs (ROADMAP M1.1).
+    requires_human: bool = False
 
     def is_expired(self, now: datetime) -> bool:
         return now > self.expires_at
@@ -87,6 +102,7 @@ def create_pending(
     *,
     incident_id: str,
     now: datetime | None = None,
+    requires_human: bool = False,
 ) -> PendingAction:
     """Make a pending action from a REQUIRE_APPROVAL policy decision.
 
@@ -107,6 +123,7 @@ def create_pending(
         created_at=created,
         expires_at=created + APPROVAL_TTL,
         parameters_hash=parameters_hash(action),
+        requires_human=requires_human,
     )
 
 
@@ -145,7 +162,9 @@ def approve_pending(
     decision of DENY is recorded in the audit log and the approval
     fails; a decision of ALLOW means the action no longer needs a
     human (for example the environment gained a Tier 3 grant), so
-    there is nothing to approve. Only a fresh REQUIRE_APPROVAL is
+    there is nothing to approve — except for a proposal that came
+    from a language model (``requires_human``), which a named human
+    approves whatever the policy grants. Only a fresh REQUIRE_APPROVAL is
     turned, by this named human's yes, into an ALLOW — and that
     ALLOW is written to the audit log, with the approver's name,
     before anything can run.
@@ -165,11 +184,11 @@ def approve_pending(
         audit_log.record_decision(
             incident_id=pending.incident_id, action=pending.action, result=rechecked
         )
-        raise ApprovalError(
+        raise ApprovalDenied(
             f"the policy now denies this action, so the approval cannot stand: "
             f"{rechecked.reason}"
         )
-    if rechecked.decision is Decision.ALLOW:
+    if rechecked.decision is Decision.ALLOW and not pending.requires_human:
         raise ApprovalError(
             "this action no longer needs approval — the policy allows it outright; "
             "run it through the normal Tier 3 path instead"
