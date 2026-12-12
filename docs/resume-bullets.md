@@ -47,5 +47,3 @@ change the number if it moved. Measured on 12 December 2026.
 
 - Any real-model accuracy (none measured).
 - Production use or outside users (none yet).
-- Kind-cluster results until the CI job on pull request #22 has
-  passed.
