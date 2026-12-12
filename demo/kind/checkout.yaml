@@ -1,0 +1,28 @@
+# The workload the kind-cluster CI job (ROADMAP M4.3, M4.4) runs
+# the agent against: one Deployment named checkout in the shop
+# namespace, labelled app=checkout so the read adapter finds its
+# pods. The image is the tiny Kubernetes pause image; the job only
+# needs real pods to exist, restart and scale.
+apiVersion: v1
+kind: Namespace
+metadata:
+  name: shop
+---
+apiVersion: apps/v1
+kind: Deployment
+metadata:
+  name: checkout
+  namespace: shop
+spec:
+  replicas: 1
+  selector:
+    matchLabels:
+      app: checkout
+  template:
+    metadata:
+      labels:
+        app: checkout
+    spec:
+      containers:
+        - name: app
+          image: registry.k8s.io/pause:3.9

@@ -206,9 +206,9 @@ from .policy import (
 )
 from .reasoning import ReasoningLoop
 from .runbooks import (
-    DemoWorkloadBackend,
     RunbookError,
     RunbookExecutor,
+    WorkloadBackend,
     build_action,
     demo_runbooks,
 )
@@ -376,7 +376,7 @@ def create_app(
     approver_tokens: dict[str, str] | None = None,
     tool_layer: ToolLayer | None = None,
     approval_policy: EnvironmentPolicy | None = None,
-    runbook_backend: DemoWorkloadBackend | None = None,
+    runbook_backend: WorkloadBackend | None = None,
     audit_log: AuditLog | None = None,
     adapters: AdapterSources | None = None,
     memory: IncidentMemory | None = None,
@@ -435,6 +435,10 @@ def create_app(
     file and are restored when a server is built on it again.
     With the in-memory store (the default) nothing persists.
 
+    A ``runbook_backend`` that says ``tier2_only`` (the Kubernetes
+    backend, ROADMAP M4.4) is refused at start-up together with a
+    policy that pre-approves anything or with ``tier3_only``.
+
     ``tier3_only`` turns off the approval path: a proposal the
     policy does not allow outright is refused and never becomes
     a pending action, and the approve/reject routes answer 409.
@@ -459,6 +463,23 @@ def create_app(
     logged as an error and reported by ``/ready``, never hidden
     (ROADMAP M3.4).
     """
+    if runbook_backend is not None and getattr(runbook_backend, "tier2_only", False):
+        # A backend that changes real workloads (ROADMAP M4.4) runs
+        # only what a named human approved: no Tier 3 grant, no
+        # tier3_only mode.
+        if tier3_only:
+            raise ValueError(
+                "this runbook backend is Tier 2 only; it cannot be used "
+                "with tier3_only=True"
+            )
+        if approval_policy is not None and (
+            approval_policy.granted_tier >= Tier.ACT_WITHIN_BOUNDS
+            or approval_policy.tier3_runbooks
+        ):
+            raise ValueError(
+                "this runbook backend is Tier 2 only; its approval policy "
+                "must not pre-approve any runbook (no Tier 3 grant)"
+            )
     incident_store = store if store is not None else IncidentStore()
     metrics = AgentMetrics()
     if background_diagnosis is None:

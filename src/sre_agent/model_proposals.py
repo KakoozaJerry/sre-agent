@@ -79,10 +79,10 @@ from .policy import (
 )
 from .runbooks import (
     RUNBOOK_PARAMETERS,
-    DemoWorkloadBackend,
     RunbookError,
     RunbookExecutor,
     RunbookResult,
+    WorkloadBackend,
     build_action,
 )
 
@@ -169,7 +169,7 @@ class LanguageModelProposer:
         self._client = client
 
     def propose(
-        self, incident: Incident, backend: DemoWorkloadBackend
+        self, incident: Incident, backend: WorkloadBackend
     ) -> ProposedAction | None:
         """One checked proposal for this incident, or None.
 
@@ -277,7 +277,7 @@ def submit_model_proposal(
     proposer: LanguageModelProposer,
     incident: Incident,
     *,
-    runbook_backend: DemoWorkloadBackend,
+    runbook_backend: WorkloadBackend,
     executor: RunbookExecutor,
     policy: EnvironmentPolicy,
     audit_log: AuditLog,

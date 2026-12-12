@@ -44,6 +44,7 @@ How safety is kept, in plain words:
 from __future__ import annotations
 
 import threading
+from typing import Protocol
 
 from pydantic import BaseModel, Field
 
@@ -81,6 +82,21 @@ class WorkloadState(BaseModel):
     previous_versions: list[str] = Field(default_factory=list)
     failing: bool = False
     restarts: int = 0
+
+
+class WorkloadBackend(Protocol):
+    """What a runbook executor needs from where workloads live.
+
+    ``get`` returns a copy of one workload's state, or ``None``
+    when there is no such workload; ``save`` makes the workload
+    match a changed copy. ``DemoWorkloadBackend`` (in memory) and
+    ``kubernetes_runbooks.KubernetesWorkloadBackend`` (a real
+    cluster, Tier 2 only) both fit.
+    """
+
+    def get(self, target: Target) -> WorkloadState | None: ...
+
+    def save(self, state: WorkloadState) -> None: ...
 
 
 class DemoWorkloadBackend:
@@ -164,7 +180,7 @@ def build_action(
     runbook_id: str,
     target: Target,
     parameters: dict[str, str | int | float | bool],
-    backend: DemoWorkloadBackend,
+    backend: WorkloadBackend,
     *,
     rationale: str,
 ) -> ProposedAction:
@@ -226,9 +242,9 @@ def _snapshot(state: WorkloadState) -> dict[str, str | int | bool]:
 
 
 class RunbookExecutor:
-    """Runs runbooks against the demo backend — after the policy gate."""
+    """Runs runbooks against a workload backend — after the policy gate."""
 
-    def __init__(self, backend: DemoWorkloadBackend) -> None:
+    def __init__(self, backend: WorkloadBackend) -> None:
         self._backend = backend
         # One run at a time per executor: a run reads a workload,
         # changes it and saves it, so two runs on one workload (two

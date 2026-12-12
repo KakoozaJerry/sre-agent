@@ -18,7 +18,9 @@ before it was written down.
 - The agent receives alerts, records incidents, and can diagnose
   them with read-only tools. Fixes run only in the demo, through
   the approval flow or the bounded Tier 3 grant. No real system
-  is touched by any command in this guide.
+  is touched by any command in this guide, except the optional
+  Kubernetes backend you build in code yourself (Tier 2 only; see
+  "A real Kubernetes cluster").
 - **Do not expose the webhook server to a network other people
   can reach — unless you have set a token.** With no token set,
   the server has no authentication: that was finding F-01 in
@@ -458,6 +460,48 @@ What to know before you approve:
   resolution still comes from a resolved alert.
 - If the server was started with a token, every one of these
   routes needs the token header, exactly like the webhooks.
+
+## A real Kubernetes cluster (Tier 2 only, built in code)
+
+`kubernetes_runbooks.KubernetesWorkloadBackend` runs the restart
+and scale runbooks against real Deployments. It is not wired into
+the shipped server; you build it in code and pass it as
+`runbook_backend`:
+
+```python
+from sre_agent.kubernetes_runbooks import KubernetesWorkloadBackend
+from sre_agent.policy import EnvironmentPolicy, Tier
+from sre_agent.server import create_app
+
+backend = KubernetesWorkloadBackend(
+    "http://127.0.0.1:8001",   # kubectl proxy on this machine
+    environment="staging",     # the one cluster this backend serves
+)
+policy = EnvironmentPolicy(
+    environment="staging",
+    granted_tier=Tier.ACT_WITH_APPROVAL,
+    allowed_namespaces={"shop"},
+)
+app = create_app(approval_policy=policy, runbook_backend=backend)
+```
+
+What to know first:
+
+- **Every fix needs a named human.** The server refuses to start
+  with this backend and a policy that pre-approves anything (a
+  Tier 3 grant), or in `tier3_only` mode.
+- **Restart** is a rollout restart, the same as `kubectl rollout
+  restart`. **Scale** patches the deployment's `scale`
+  subresource. **Rollback is refused**: it needs the revision
+  history, which is not built.
+- The workload is the Deployment named after the incident's
+  service, in its namespace. Give the agent's credential only
+  `get` and `patch` on `deployments` and `deployments/scale` in
+  the namespaces it may touch.
+- The same address rules as every live backend apply: https, or
+  plain http only to this machine. CI runs it against a real,
+  throwaway kind cluster on every pull request; it has not been
+  run against a long-lived cluster.
 
 ## Watch the agent itself
 

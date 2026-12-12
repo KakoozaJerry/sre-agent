@@ -24,6 +24,9 @@ there is one.
 - **`GET /ready`** and a start-up check of a file-backed audit log's hash chain; a broken chain is logged and reported, never hidden (M3.4).
 - **Background diagnosis**, opt-in with `SRE_AGENT_BACKGROUND_DIAGNOSIS=1`, so a slow backend cannot make Alertmanager time out (M3.3).
 - **The Compose Prometheus scrapes the agent** and keeps four recording rules about it (`demo/prometheus/agent.yml`) (M3.5).
+- **A Kubernetes runbook backend, Tier 2 only** (`kubernetes_runbooks.py`): restart (a rollout restart) and scale (the `scale` subresource) on a real Deployment; rollback is refused; the server will not start it with any Tier 3 grant (ROADMAP M4.4). A kind-cluster CI job runs it and the read adapter against a real throwaway cluster (M4.3).
+- **Partial results for scoring runs**: `score_backend(..., partial_path=...)` appends each finished step as a JSON line, so a run that dies leaves evidence (M4.2).
+- **`docs/postmortems/`** with its first postmortem (the November real-model scoring runs), and an index for `docs/decisions/` (M4.6).
 - **A bigger scored scenario suite (Phase 12).** The chaos
   suite grew from 5 to 18 scenarios, each with its own
   expected top cause, and the specific cause is scored in

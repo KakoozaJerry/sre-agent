@@ -4,6 +4,14 @@ What has been built, what changed, and what is next. Newest first. Kept delibera
 
 > **Folded on 12 December 2026.** About 515 hourly verification and bookkeeping entries (no code change in them) are folded below to one line per day, because this file had grown past 1.2 MB. Every original entry is kept in the git history: [docs/progress.md at 8a82e3c](https://github.com/KakoozaJerry/sre-agent/blob/8a82e3c6cf048d13551eff0d1b3808c312087fcf/docs/progress.md). New work is tracked in [ROADMAP.md](../ROADMAP.md), and each pull request body is its own record.
 
+## 12 December 2026 — roadmap M4: proof beyond seeded data
+
+- A scoring run can now write each finished step to a file as it goes (`score_backend(..., partial_path=...)`), so a run that dies part-way, like the November Gemini runs, leaves what it finished on disk. The lines carry scores and ids only.
+- The first backend that changes a real cluster: `kubernetes_runbooks.py` restarts (a rollout restart) and scales a Deployment through the Kubernetes API, refuses rollback, and is Tier 2 only: the server will not start with it and any Tier 3 grant. It is tested against a small fake API server here, and a new `kind` job in CI runs it and the read adapter against a real throwaway cluster. That job has not run yet; M4.3 and M4.4 are ticked once it passes on GitHub.
+- `docs/postmortems/` exists, with its first postmortem (the two November scoring runs that left no score), and `docs/decisions/` has an index.
+- Not done here: the real-model rerun (M4.1) and a recorded real Azure reply (M4.5) both need Abraham.
+- 637 tests pass (3 kind tests skip outside that job); every scored gate is unchanged. Nothing was merged.
+
 ## 12 December 2026 — roadmap M3: the agent observes itself
 
 - The agent now has its own metrics at `GET /metrics`, in the format Prometheus reads, written without adding any library: how many incidents are in each state, what happened to each alert, how many diagnoses ended in a diagnosis or an "I don't know", every policy decision, every approval, and a histogram of the time from an incident opening to its diagnosis. That histogram is what turns the plan's "median under 2 minutes" target into a number someone can read.

@@ -150,18 +150,26 @@ of Phases 0–12. It is not the place for new work items.
 - [ ] **M4.1** *(Abraham)* Choose the real-model path: rerun
   Gemini on the free tier after the midnight PT reset, or a
   paid key. Until then the Phase 12 item stays unchecked.
-- [ ] **M4.2** Make the scoring runner write partial results
+- [x] **M4.2** Make the scoring runner write partial results
   as it goes, so a run that dies (16 November) leaves evidence.
+  *Done: `score_backend(..., partial_path=...)` appends one JSON
+  line per finished step (scores and ids only).*
 - [ ] **M4.3** A kind-cluster job in CI that runs the Kubernetes
-  read adapter against real pods.
+  read adapter against real pods. *Built: the `kind` job in
+  `ci.yml` and `tests/test_kind_cluster.py`; ticked once the job
+  passes on GitHub.*
 - [ ] **M4.4** A Kubernetes runbook backend (restart and scale,
-  Tier 2 only) tested in that kind job.
+  Tier 2 only) tested in that kind job. *Built:
+  `kubernetes_runbooks.py`, tested against a fake API server;
+  ticked once the kind job passes.*
 - [ ] **M4.5** An Azure Monitor KQL test against a recorded real
   workspace reply.
-- [ ] **M4.6** Start `docs/decisions/` and `docs/postmortems/`,
+- [x] **M4.6** Start `docs/decisions/` and `docs/postmortems/`,
   which `PLAN.md` Sections 10 and 11 promise and which do not
   exist yet. First decision note: why model proposals always
-  need a human (M1.1).
+  need a human (M1.1). *Done: both folders have an index;
+  decision 0001 and the first postmortem (the November scoring
+  runs).*
 
 ### M5: Show the work
 

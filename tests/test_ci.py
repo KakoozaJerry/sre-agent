@@ -71,3 +71,18 @@ def test_ci_never_skips_a_failing_check() -> None:
     text = _read()
     assert "continue-on-error" not in text
     assert "|| true" not in text
+
+
+def test_ci_kind_job_runs_the_kubernetes_code_against_a_real_cluster() -> None:
+    """ROADMAP M4.3/M4.4: a kind cluster, the demo workload, kubectl
+    proxy on loopback, and the env-gated cluster tests."""
+    text = _read()
+    marker = "\n  kind:\n"
+    assert marker in text, "workflow has no kind job"
+    section = text.split(marker, 1)[1]
+    assert "helm/kind-action@" in section
+    assert "demo/kind/checkout.yaml" in section
+    assert "kubectl proxy --address=127.0.0.1" in section
+    assert "SRE_AGENT_KIND_API: http://127.0.0.1:8001" in section
+    assert "pytest -q tests/test_kind_cluster.py" in section
+    assert (REPO_ROOT / "demo" / "kind" / "checkout.yaml").is_file()

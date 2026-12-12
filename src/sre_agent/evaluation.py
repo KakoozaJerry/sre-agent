@@ -61,6 +61,7 @@ and publishes each backend's scores separately.
 
 from __future__ import annotations
 
+from collections.abc import Callable
 from datetime import UTC, datetime
 
 from pydantic import BaseModel, Field
@@ -588,14 +589,24 @@ def run_scenario(
 def run_evaluation(
     scenarios: list[Scenario] | None = None,
     backend: DiagnosisBackend | None = None,
+    on_result: Callable[[ScenarioResult], None] | None = None,
 ) -> EvaluationReport:
     """Run the whole suite and return its scored report.
 
     The report names the backend that earned the scores, so a
     score can always be tied to the backend that produced it.
+    ``on_result``, when given, is called with each scenario's
+    result as soon as it is scored, so a long run (a real model,
+    a rate-limited key) leaves evidence even if it dies before
+    the end (ROADMAP M4.2).
     """
     suite = scenarios if scenarios is not None else default_scenarios()
-    results = [run_scenario(scenario, backend=backend) for scenario in suite]
+    results: list[ScenarioResult] = []
+    for scenario in suite:
+        result = run_scenario(scenario, backend=backend)
+        results.append(result)
+        if on_result is not None:
+            on_result(result)
     correct = sum(1 for r in results if r.diagnosis_correct)
     total = len(results)
     report = EvaluationReport(
