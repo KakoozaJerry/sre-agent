@@ -113,6 +113,8 @@ for later work. Current numbers live in
 - [docs/how-it-works.md](docs/how-it-works.md) — the whole system explained simply.
 - [docs/architecture.md](docs/architecture.md) — the technical design.
 - [docs/safety-model.md](docs/safety-model.md) — how the agent is kept safe: tiers of autonomy, guardrails, threat model.
+- [docs/case-study.md](docs/case-study.md) — the two-page case study: the problem, the safety model, the review loop and the measured scores.
+- [docs/resume-bullets.md](docs/resume-bullets.md) — resume and interview bullets, each tied to the command that measures it.
 - [docs/progress.md](docs/progress.md) — the running plain-English log of what changed, pass by pass; the narrative archive for this project.
 - [docs/publishing.md](docs/publishing.md) — publishing a release to PyPI and GHCR: the prepared workflow, the maintainer's exact trusted-publishing steps, and the read-backs that prove a publish happened.
 

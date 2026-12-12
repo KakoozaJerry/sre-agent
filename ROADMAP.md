@@ -173,9 +173,12 @@ of Phases 0–12. It is not the place for new work items.
 
 ### M5: Show the work
 
-- [ ] **M5.1** A two-page case study: the problem, the safety
-  model, the review loop and the measured scores.
+- [x] **M5.1** A two-page case study: the problem, the safety
+  model, the review loop and the measured scores. *Done:
+  `docs/case-study.md`.*
 - [ ] **M5.2** Refresh the white paper and the terminal
   recording after v0.3.0.
-- [ ] **M5.3** Resume and interview bullets taken only from
-  measured numbers (`PLAN.md` Section 13).
+- [x] **M5.3** Resume and interview bullets taken only from
+  measured numbers (`PLAN.md` Section 13). *Done:
+  `docs/resume-bullets.md`, each bullet with the command that
+  prints its number.*
