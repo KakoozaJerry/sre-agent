@@ -20,6 +20,10 @@ there is one.
 
 ### Added
 
+- **`GET /metrics`**, the agent's own counters in the Prometheus text format with no new dependency: incidents by state, alerts, diagnoses, escalations, policy decisions, approvals, and a time-to-diagnosis histogram (ROADMAP M3.1, M3.2).
+- **`GET /ready`** and a start-up check of a file-backed audit log's hash chain; a broken chain is logged and reported, never hidden (M3.4).
+- **Background diagnosis**, opt-in with `SRE_AGENT_BACKGROUND_DIAGNOSIS=1`, so a slow backend cannot make Alertmanager time out (M3.3).
+- **The Compose Prometheus scrapes the agent** and keeps four recording rules about it (`demo/prometheus/agent.yml`) (M3.5).
 - **A bigger scored scenario suite (Phase 12).** The chaos
   suite grew from 5 to 18 scenarios, each with its own
   expected top cause, and the specific cause is scored in

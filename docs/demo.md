@@ -40,6 +40,25 @@ top folder of this repository:
   uses it says so. The hosted demo is unchanged too — seeded
   and Tier-3-only by design.)
 
+Prometheus also scrapes the agent itself (`GET /metrics` on the
+sre-agent container) and keeps four ready-made series about it,
+defined in `demo/prometheus/agent.yml`. Paste any of them into the
+graph page at http://localhost:9090:
+
+- `sre_agent:time_to_diagnosis_seconds:p50_1h` — the median time
+  from an incident opening to its diagnosis over the last hour
+  (the plan's target is under 120 seconds).
+- `sre_agent:escalation_ratio_1h` — the share of diagnoses that
+  ended with "I don't know" and a hand-off to a person.
+- `sre_agent:open_incidents` — incidents not yet resolved.
+- `sre_agent:policy_decisions_per_minute` — policy decisions, by
+  allow, require_approval and deny.
+
+These are checked by the tests that read the Compose files; the
+Compose stack itself was not started when they were added (no
+Docker in the environment that wrote them), so the first real run
+is the check that Prometheus loads them.
+
 ## Run it
 
 You need Docker with the Compose plugin. Then, in the top folder:

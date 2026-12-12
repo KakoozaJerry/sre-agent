@@ -6,6 +6,7 @@ global:
 
 rule_files:
   - alerts.yml
+  - agent.yml
 
 alerting:
   alertmanagers:
@@ -16,6 +17,14 @@ scrape_configs:
   - job_name: sample-service
     static_configs:
       - targets: ["sample-service:8000"]
+
+  # The agent's own metrics (GET /metrics, ROADMAP M3.1). The
+  # Compose demo sets no API token; with one set, this scrape would
+  # need to send it, and is refused with 401 until it does.
+  - job_name: sre-agent
+    metrics_path: /metrics
+    static_configs:
+      - targets: ["sre-agent:8080"]
 
   - job_name: prometheus
     static_configs:
