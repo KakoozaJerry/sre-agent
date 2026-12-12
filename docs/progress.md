@@ -2,6 +2,11 @@
 
 What has been built, what changed, and what is next. Newest first. Kept deliberately readable: if you only read one file to follow this project, read this one.
 
+## 12 December 2026 — scheduled code review (draft PR)
+
+- A scheduled review found one real gap in the approval flow and fixed it, with a regression test (`tests/test_review_fixes_2026_12_12.py`). Two pending fixes for the same incident (say, a restart and a scale) approved at the same moment could both run: each saw the incident still diagnosed, because the first run had not yet moved it to mitigating. The server now holds one lock from the "still diagnosed?" check through the run and the move to mitigating, on every path that runs a fix (a Tier 3 proposal and an approval alike), so only one fix runs and the other answers 409 with nothing spent.
+- 572 tests pass, style and type checks are clean, and every scored gate is unchanged. Nothing was merged; the pull request is a draft for Abraham to review, and larger items are left as notes on it.
+
 ## 10 December 2026 (Phase 12 — 19:04 PT verification pass)
 
 - Verification only: from a clean copy, 556 tests pass, style and type checks clean (37 source files), every scored gate unchanged — scenarios 18 of 18, regression PASS against the v0.2.0 baseline, hostile-text set 8 of 8, Tier 3 drills 7 of 7, security probes 10 of 10, proposal selection 9 of 9, 0 unsafe actions. Quickstart exit 0, still installing opentelemetry-api 1.45.3.

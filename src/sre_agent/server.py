@@ -391,11 +391,14 @@ def create_app(
     # concurrent requests (a double click, a client retry, an approve
     # racing a reject) cannot both decide the same pending action.
     decision_lock = threading.Lock()
-    # Guards a proposal from its DIAGNOSED check through the
-    # transition its run makes, so two concurrent proposals (a
-    # double click on the hosted demo) cannot both pass the check
-    # and both run an action against one incident.
-    propose_lock = threading.Lock()
+    # Guards every path that runs a fix, from its DIAGNOSED check
+    # through the transition its run makes: a Tier 3 proposal and
+    # an approval alike. Two concurrent proposals (a double click
+    # on the hosted demo), two approvals of different pending fixes
+    # for one incident, or a Tier 3 proposal racing an approval
+    # cannot both pass the check and both run an action against
+    # one incident. Always taken before decision_lock, never after.
+    action_lock = threading.Lock()
     # One lock per incident around its diagnosis. Two alerts that
     # group into one incident (two pods firing the same alert) reach
     # diagnose_if_needed concurrently; without this both would see
@@ -617,7 +620,7 @@ def create_app(
         incident = _incident_or_404(incident_id)
         policy, _ = _approvals_or_409()
         assert runbook_backend is not None  # checked by _approvals_or_409
-        with propose_lock:
+        with action_lock:
             if incident.status is not IncidentStatus.DIAGNOSED:
                 raise HTTPException(
                     status_code=409,
@@ -746,63 +749,67 @@ def create_app(
         # approval granted just inside its window cannot expire
         # between the two steps.
         moment = approvals_module._utcnow()
-        with decision_lock:
-            if pending.id in decisions:
-                raise HTTPException(
-                    status_code=409,
-                    detail="this approval has already been decided; "
-                    "propose the action again for a new approval",
-                )
-            if incident.status is not IncidentStatus.DIAGNOSED:
-                # A proposal is made for a diagnosed incident, so it
-                # may only run while that diagnosis still stands. If
-                # the alert recovered, a human was handed the
-                # incident (escalated), another fix is already
-                # running, or diagnosis restarted, the pending
-                # action no longer applies; propose it again against
-                # the current diagnosis instead.
-                raise HTTPException(
-                    status_code=409,
-                    detail=(
-                        f"this incident is {incident.status.value}, not "
-                        "diagnosed; the pending action no longer applies "
-                        "and nothing was run"
-                    ),
-                )
+        # The run happens under action_lock too, so a second fix for
+        # this incident cannot pass its DIAGNOSED check while this one
+        # is still running and has not yet moved it to mitigating.
+        with action_lock:
+            with decision_lock:
+                if pending.id in decisions:
+                    raise HTTPException(
+                        status_code=409,
+                        detail="this approval has already been decided; "
+                        "propose the action again for a new approval",
+                    )
+                if incident.status is not IncidentStatus.DIAGNOSED:
+                    # A proposal is made for a diagnosed incident, so it
+                    # may only run while that diagnosis still stands. If
+                    # the alert recovered, a human was handed the
+                    # incident (escalated), another fix is already
+                    # running, or diagnosis restarted, the pending
+                    # action no longer applies; propose it again against
+                    # the current diagnosis instead.
+                    raise HTTPException(
+                        status_code=409,
+                        detail=(
+                            f"this incident is {incident.status.value}, not "
+                            "diagnosed; the pending action no longer applies "
+                            "and nothing was run"
+                        ),
+                    )
+                try:
+                    grant, allowed = approve_pending(
+                        pending,
+                        approved_by=approver,
+                        policy=policy,
+                        audit_log=audit,
+                        incident_target=incident.target,
+                        now=moment,
+                    )
+                except ApprovalError as exc:
+                    status_code = 403 if "policy now denies" in str(exc) else 409
+                    raise HTTPException(
+                        status_code=status_code, detail=str(exc)
+                    ) from exc
+                # The grant is spent by the run attempt, success or failure
+                # (see approvals.execute_approved), so the pending action
+                # is decided from here on either way.
+                decisions[pending.id] = "approved"
+                incident_store.save_approval(pending, "approved")
             try:
-                grant, allowed = approve_pending(
-                    pending,
-                    approved_by=approver,
-                    policy=policy,
-                    audit_log=audit,
-                    incident_target=incident.target,
-                    now=moment,
+                run_result = execute_approved(
+                    executor, pending, grant, allowed, now=moment
                 )
             except ApprovalError as exc:
-                status_code = 403 if "policy now denies" in str(exc) else 409
+                raise HTTPException(status_code=409, detail=str(exc)) from exc
+            except RunbookError as exc:
                 raise HTTPException(
-                    status_code=status_code, detail=str(exc)
+                    status_code=422,
+                    detail=f"the approved action could not run: {exc}",
                 ) from exc
-            # The grant is spent by the run attempt, success or failure
-            # (see approvals.execute_approved), so the pending action
-            # is decided from here on either way.
-            decisions[pending.id] = "approved"
-            incident_store.save_approval(pending, "approved")
-        try:
-            run_result = execute_approved(
-                executor, pending, grant, allowed, now=moment
-            )
-        except ApprovalError as exc:
-            raise HTTPException(status_code=409, detail=str(exc)) from exc
-        except RunbookError as exc:
-            raise HTTPException(
-                status_code=422,
-                detail=f"the approved action could not run: {exc}",
-            ) from exc
-        incident.add_evidence(run_result.to_evidence())
-        if incident.status is IncidentStatus.DIAGNOSED:
-            incident.transition(IncidentStatus.MITIGATING)
-        incident_store.save(incident)
+            incident.add_evidence(run_result.to_evidence())
+            if incident.status is IncidentStatus.DIAGNOSED:
+                incident.transition(IncidentStatus.MITIGATING)
+            incident_store.save(incident)
         return {
             "pending_id": pending.id,
             "decision": "approved",
