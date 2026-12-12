@@ -4,6 +4,13 @@ What has been built, what changed, and what is next. Newest first. Kept delibera
 
 > **Folded on 12 December 2026.** About 515 hourly verification and bookkeeping entries (no code change in them) are folded below to one line per day, because this file had grown past 1.2 MB. Every original entry is kept in the git history: [docs/progress.md at 8a82e3c](https://github.com/KakoozaJerry/sre-agent/blob/8a82e3c6cf048d13551eff0d1b3808c312087fcf/docs/progress.md). New work is tracked in [ROADMAP.md](../ROADMAP.md), and each pull request body is its own record.
 
+## 12 December 2026 — a serverless Bedrock scoring lab
+
+- `lab/aws-serverless/` sets up, with Terraform, one Lambda function between your laptop and two Amazon Nova models on Bedrock. Nothing listens on a network and nothing runs while idle, so it costs nothing until you score a model.
+- `sre-agent check bedrock --lambda bedrock-test-lab` scores a model through it. The function refuses other models and prompts over 12,000 characters, caps replies at 700 tokens, and never logs or stores a prompt or a reply. A full run costs about $0.005 on Nova Lite and at most about $0.05 on Nova 2 Lite (prices read 12 December 2026).
+- A $10 monthly budget on Bedrock alone emails at 50%, 80% and 100%, and at 100% attaches a deny-all-Bedrock policy to the function's role. Budget data can lag by hours, so the caps come first.
+- It comes with an architecture diagram in the same style as the EC2 lab's. CI checks the Terraform; the tests use fake AWS clients. It has not been run in a real AWS account yet. It builds on the Bedrock client above. Nothing was merged.
+
 ## 12 December 2026 — a Bedrock model client (roadmap M4.8)
 
 - The repository now ships one real model client: `bedrock_client.py` calls a model on Amazon Bedrock through the Converse API. It is off unless you ask for it, uses your own AWS credentials the usual boto3 way, and keeps no key.

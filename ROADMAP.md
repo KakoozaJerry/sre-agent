@@ -195,6 +195,8 @@ of Phases 0–12. It is not the place for new work items.
   partial-results file kept, and each model's score next to its
   measured token cost, so anyone can rerun the benchmark and check
   the numbers.
+  *In progress: `lab/aws-serverless/` is a Lambda harness with a $10
+  Bedrock budget and kill switch to run it from; not run yet.*
 
 ### M5: Show the work
 

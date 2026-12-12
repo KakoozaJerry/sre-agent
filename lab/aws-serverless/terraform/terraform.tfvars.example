@@ -1,0 +1,9 @@
+# Copy to terraform.tfvars and fill in. terraform.tfvars is ignored by git.
+
+budget_email = "you@example.com"
+
+# region                = "us-west-2"
+# allowed_model_ids     = ["us.amazon.nova-lite-v1:0", "us.amazon.nova-2-lite-v1:0"]
+# enable_results_bucket = true
+# bedrock_budget_usd    = 10
+# reserved_concurrency  = 2   # -1 on a new account whose Lambda concurrency limit is 10

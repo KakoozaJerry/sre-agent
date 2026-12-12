@@ -16,6 +16,19 @@ the scored suites did not verify.
 
 ### Added
 
+- **A serverless Bedrock scoring lab** (`lab/aws-serverless/`):
+  Terraform for one Lambda function (Python 3.13, arm64, 256 MB,
+  60 s, concurrency 2) in front of two Amazon Nova models through
+  US inference profiles. It refuses other models and prompts over
+  12,000 characters, caps replies at 700 tokens, logs token counts
+  only (14 days), can keep counts and scores in a private,
+  encrypted, 90-day S3 bucket (off by default), and comes with a
+  $10 Bedrock-only budget whose action denies Bedrock to the
+  function at 100%. `sre-agent check bedrock --lambda NAME` scores
+  a model through it. About $0.005 per Nova Lite run and at most
+  $0.05 per Nova 2 Lite run at 12 December 2026 prices; nothing
+  when idle. CI checks its Terraform with fmt and validate; tests
+  use fake AWS clients only. Not run in a real AWS account yet.
 - **An Amazon Bedrock model client** (`bedrock_client.py`, ROADMAP
   M4.8): a `ModelClient` over the Bedrock Runtime Converse API,
   opt-in, using boto3's usual credential chain, with throttling

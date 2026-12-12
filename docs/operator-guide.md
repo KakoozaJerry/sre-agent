@@ -440,6 +440,14 @@ Run it from a clone: it reads the recorded baseline at
   the day you run it) it also prints the cost of the run.
 - **Exit code:** 0 only when the model passes every gate,
   1 otherwise.
+- **Through the serverless lab:** `--lambda <function name>`
+  sends each call through the Lambda harness of
+  `lab/aws-serverless/` instead of calling Bedrock directly.
+  Your identity then needs only `lambda:InvokeFunction` on
+  that function; the harness enforces its model list, a
+  12,000-character prompt cap and a 700-token reply cap (the
+  default `--max-tokens` with `--lambda`), and, if its results
+  bucket is on, keeps the run's scores there.
 
 A score belongs to that model id alone (the backend is named
 `bedrock:<model-id>`), and no model is recommended until its
