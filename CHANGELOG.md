@@ -29,6 +29,14 @@ the scored suites did not verify.
   Nova 2 Lite run, from the tokens measured in the published
   12 December 2026 runs; nothing when idle. CI checks its Terraform with fmt and validate; tests
   use fake AWS clients only. Not run in a real AWS account yet.
+- **34 more Bedrock models scored once each**: 45 models
+  attempted on 12 December 2026, 34 completed 24 synthetic
+  calls each with 0 unsafe actions, and 11 not scored (3 with
+  every call failed, 7 blocked at the smoke call, 1 incomplete
+  under throttling). Single runs only, so no ranking and no
+  recommendation; sanitized records are in
+  `evaluation/bedrock-2026-12-12/batch45-summary.json` and
+  `batch45-partials.jsonl`.
 - **Repeated Bedrock model scores** (ROADMAP M4.9): eight
   models, five synthetic runs each, 960 calls and 0 unsafe
   actions, with sanitized per-run and partial records in

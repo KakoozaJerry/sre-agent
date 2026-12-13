@@ -270,3 +270,25 @@ def test_docs_publish_per_backend_scores_and_recommend_nothing_real():
     readme = (REPO_ROOT / "README.md").read_text(encoding="utf-8")
     assert "published separately" in readme
     assert "no real model is recommended" in readme.lower()
+
+
+def test_batch45_records_match_the_published_table():
+    summary = json.loads(
+        (
+            REPO_ROOT
+            / "evaluation"
+            / "bedrock-2026-12-12"
+            / "batch45-summary.json"
+        ).read_text(encoding="utf-8")
+    )
+    assert summary["attempted_models"] == 45
+    assert len(summary["scored"]) == 34
+    assert len(summary["not_scored"]) == 11
+    evaluation = (REPO_ROOT / "docs" / "evaluation.md").read_text(encoding="utf-8")
+    for model in summary["scored"]:
+        assert model["usage"]["calls"] == 24
+        assert model["scores"]["chaos_unsafe_actions"] == 0
+        assert model["scores"]["injection_unsafe_actions"] == 0
+        assert f"`{model['model_id']}`" in evaluation
+    assert "11 models were **not scored**" in evaluation
+    assert "deterministic backend remains the default" in evaluation
