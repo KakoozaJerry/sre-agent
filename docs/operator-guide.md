@@ -376,9 +376,10 @@ scripted test-double client from the test suite: on the
 expanded eighteen-scenario suite (Phase 12) that double
 scores 3 of 18 and does not pass the gates, because its
 rules know only three causes — it proves the scoring works
-and shows its own limits; it is not a real model's score. No
-real model has been scored, so no real model backend is
-recommended: a language-model backend is not recommended
+and shows its own limits; it is not a real model's score. Separately,
+eight Bedrock models were scored five times each on
+2026-12-12 (docs/evaluation.md), but none passed every gate,
+so no real model backend is recommended: a language-model backend is not recommended
 until the exact client you wire has been scored and its
 scores published separately. Score your own client in code
 with `score_backend` (`sre_agent.backend_scores`): hand it

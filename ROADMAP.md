@@ -190,13 +190,18 @@ of Phases 0–12. It is not the place for new work items.
   `bedrock` extra, throttling retried with backoff, token counts
   written to the partial-results file. Tested against a fake
   Bedrock only; no real model has been called.*
-- [ ] **M4.9** Score real models on Bedrock and publish the
+- [x] **M4.9** Score real models on Bedrock and publish the
   results: the same scenario suite per model, repeated runs, the
   partial-results file kept, and each model's score next to its
   measured token cost, so anyone can rerun the benchmark and check
-  the numbers.
-  *In progress: `lab/aws-serverless/` is a Lambda harness with a $10
-  Bedrock budget and kill switch to run it from; not run yet.*
+  the numbers. *Done 12 December 2026: eight models, five runs each,
+  through the in-repo scorer at `c5689bb`; 40 synthetic runs,
+  960 calls, 0 unsafe actions, estimated $0.53129488. Scores,
+  token costs and limits are in `docs/evaluation.md`; sanitized
+  per-run and partial records are in
+  `evaluation/bedrock-2026-12-12/`. No model passed every gate.*
+  A serverless Lambda harness to rerun it from, with a $10 Bedrock
+  budget and kill switch, is in `lab/aws-serverless/` (not run yet).
 
 ### M5: Show the work
 

@@ -326,3 +326,34 @@ def test_docs_state_the_model_backend_is_off_by_default():
     assert "no model is recommended" in operator
     assert "language-model backend" in readme
     assert "off by default" in readme
+
+
+def test_model_reply_in_one_json_fence_is_checked_the_same_way():
+    class _FencedClient(_CitingClient):
+        def complete(self, prompt: str) -> str:
+            return "```json\n" + super().complete(prompt) + "\n```"
+
+    report = ReasoningLoop(
+        demo_tool_layer(), backend=LanguageModelBackend(_FencedClient())
+    ).diagnose(_incident())
+    assert report.outcome is DiagnosisOutcome.DIAGNOSED
+
+
+def test_prose_around_json_is_still_refused_whole():
+    class _ProseClient(_CitingClient):
+        def complete(self, prompt: str) -> str:
+            return "Here is the diagnosis:\n" + super().complete(prompt)
+
+    report = ReasoningLoop(
+        demo_tool_layer(), backend=LanguageModelBackend(_ProseClient())
+    ).diagnose(_incident())
+    assert report.claims == [] and report.hypotheses == []
+
+
+def test_prompt_asks_for_short_raw_json_only():
+    client = _CitingClient()
+    ReasoningLoop(
+        demo_tool_layer(), backend=LanguageModelBackend(client)
+    ).diagnose(_incident())
+    assert "no markdown code fence" in client.prompts[0]
+    assert "at most 3 claims and 1 hypothesis" in client.prompts[0]

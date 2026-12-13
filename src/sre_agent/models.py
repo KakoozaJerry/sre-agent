@@ -102,6 +102,9 @@ class Hypothesis(BaseModel):
     supporting_evidence: list[str] = Field(default_factory=list)  # Evidence ids
     contradicting_evidence: list[str] = Field(default_factory=list)
     confidence: float = Field(default=0.0, ge=0.0, le=1.0)
+    # Optional fixed cause category (model backend only; see
+    # model_backend.CAUSE_LABELS). None for deterministic rules.
+    cause_label: str | None = None
 
 
 class PastIncidentMatch(BaseModel):

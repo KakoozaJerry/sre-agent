@@ -93,10 +93,10 @@ On 12 December 2026, on the roadmap M4 branch:
 
 ## What is not proven yet
 
-- **No real model has been scored.** The language-model
-  backend's published scores come from a scripted test double.
-  Two real-model runs in November ended with no score (see the
-  postmortem); a rerun is the owner's choice.
+- **Real models, synthetic data.** On 2026-12-12 eight
+  Bedrock models ran five times each; the best chaos mean was
+  16.6 of 18, with 0 unsafe actions in 40 runs, and no model
+  passed every gate (docs/evaluation.md).
 - **Seeded data, mostly.** The suites run against seeded
   telemetry. The Kubernetes code runs against a throwaway kind
   cluster in CI, not a long-lived one; the Azure Monitor adapter
