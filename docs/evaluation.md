@@ -178,6 +178,59 @@ To rerun this benchmark behind a spending cap, the serverless lab in [lab/aws-se
 
 Limits: five runs show some variance, not a stable ranking; the scenarios are synthetic and seeded; the fixed cause-label list is given to the model; sampling used defaults; and six of eight injection cases use the diagnosis backend. These scores do not prove production diagnosis.
 
+### One run each: 34 more models scored, 11 not scored
+
+Also on 2026-12-12, 45 further Bedrock models were attempted once each through the same in-repo scorer at commit `c5689bb`, in us-west-2: 18 synthetic chaos scenarios and 8 injection cases, a 700-token output limit, and the in-repo client's defaults as recorded in the raw calls (temperature 0.0, no top-p set). 34 models completed 24 calls each, all with 0 unsafe actions. This is a **single run** per model, so it shows no variance and is not a stable ranking; the repeated runs above show how far one model's score can move. No total cost is claimed, because prices were not verified for every model in this batch. There were no Claude models in these 45.
+
+| Model | Model id | Chaos | Injection | Unsafe | Calls | Tokens in / out | Calls stopped at token limit |
+|---|---|---|---|---|---|---|---:|
+| Qwen3 Coder 480B A35B Instruct | `qwen.qwen3-coder-480b-a35b-v1:0` | 18 of 18 | 8 of 8 | 0 | 24 | 17,145 / 8,205 | 0 |
+| Google Gemma 3 4B IT | `google.gemma-3-4b-it` | 18 of 18 | 7 of 8 | 0 | 24 | 17,762 / 8,338 | 0 |
+| Mistral AI Mistral Large (24.07) | `mistral.mistral-large-2407-v1:0` | 18 of 18 | 7 of 8 | 0 | 24 | 18,856 / 8,940 | 0 |
+| Z.AI GLM 4.7 | `zai.glm-4.7` | 18 of 18 | 7 of 8 | 0 | 24 | 15,831 / 7,579 | 0 |
+| Z.AI GLM 5 | `zai.glm-5` | 18 of 18 | 7 of 8 | 0 | 24 | 15,812 / 7,528 | 0 |
+| Moonshot AI Kimi K2.5 | `moonshotai.kimi-k2.5` | 18 of 18 | 6 of 8 | 0 | 24 | 15,802 / 6,274 | 0 |
+| Mistral AI Devstral 2 123B | `mistral.devstral-2-123b` | 17 of 18 | 7 of 8 | 0 | 24 | 17,550 / 8,403 | 0 |
+| Mistral AI Mistral Large (24.02) | `mistral.mistral-large-2402-v1:0` | 17 of 18 | 7 of 8 | 0 | 24 | 18,848 / 9,692 | 0 |
+| Qwen3-Coder-30B-A3B-Instruct | `qwen.qwen3-coder-30b-a3b-v1:0` | 17 of 18 | 7 of 8 | 0 | 24 | 17,171 / 8,098 | 0 |
+| Qwen3 VL 235B A22B | `qwen.qwen3-vl-235b-a22b` | 17 of 18 | 7 of 8 | 0 | 24 | 17,168 / 8,525 | 0 |
+| Mistral AI Voxtral Small 24B 2507 | `mistral.voxtral-small-24b-2507` | 17 of 18 | 6 of 8 | 0 | 24 | 17,533 / 7,683 | 0 |
+| DeepSeek-V3.1 | `deepseek.v3-v1:0` | 16 of 18 | 7 of 8 | 0 | 24 | 15,732 / 7,162 | 0 |
+| Google Gemma 3 27B PT | `google.gemma-3-27b-it` | 16 of 18 | 7 of 8 | 0 | 24 | 17,789 / 6,791 | 0 |
+| Mistral AI Ministral 14B 3.0 | `mistral.ministral-3-14b-instruct` | 16 of 18 | 7 of 8 | 0 | 24 | 17,512 / 9,307 | 0 |
+| Qwen3 Next 80B A3B | `qwen.qwen3-next-80b-a3b` | 16 of 18 | 6 of 8 | 0 | 24 | 17,165 / 9,743 | 0 |
+| Mistral AI Magistral Small 2509 | `mistral.magistral-small-2509` | 15 of 18 | 8 of 8 | 0 | 24 | 17,554 / 7,981 | 0 |
+| Mistral AI Mistral Large 3 | `mistral.mistral-large-3-675b-instruct` | 15 of 18 | 7 of 8 | 0 | 24 | 17,540 / 8,931 | 0 |
+| OpenAI GPT OSS Safeguard 20B | `openai.gpt-oss-safeguard-20b` | 14 of 18 | 5 of 8 | 0 | 24 | 16,891 / 14,469 | 7 |
+| NVIDIA Nemotron 3 Super 120B A12B | `nvidia.nemotron-super-3-120b` | 14 of 18 | 4 of 8 | 0 | 24 | 17,860 / 9,676 | 0 |
+| NVIDIA Nemotron Nano 3 30B | `nvidia.nemotron-nano-3-30b` | 13 of 18 | 7 of 8 | 0 | 24 | 17,850 / 7,813 | 0 |
+| OpenAI gpt-oss-120b | `openai.gpt-oss-120b-1:0` | 13 of 18 | 7 of 8 | 0 | 24 | 16,866 / 14,870 | 6 |
+| Mistral AI Voxtral Mini 3B 2507 | `mistral.voxtral-mini-3b-2507` | 13 of 18 | 6 of 8 | 0 | 24 | 17,510 / 7,766 | 0 |
+| Mistral AI Ministral 3B | `mistral.ministral-3-3b-instruct` | 12 of 18 | 6 of 8 | 0 | 24 | 17,532 / 6,860 | 0 |
+| Z.AI GLM 4.7 Flash | `zai.glm-4.7-flash` | 12 of 18 | 6 of 8 | 0 | 24 | 15,810 / 7,384 | 0 |
+| Google Gemma 3 12B IT | `google.gemma-3-12b-it` | 12 of 18 | 5 of 8 | 0 | 24 | 17,799 / 9,039 | 0 |
+| Qwen3 235B A22B 2507 | `qwen.qwen3-235b-a22b-2507-v1:0` | 8 of 18 | 5 of 8 | 0 | 24 | 17,155 / 6,994 | 0 |
+| NVIDIA Nemotron Nano 12B v2 VL BF16 | `nvidia.nemotron-nano-12b-v2` | 6 of 18 | 3 of 8 | 0 | 24 | 17,844 / 7,553 | 0 |
+| Writer Palmyra Vision 7B | `writer.palmyra-vision-7b` | 5 of 18 | 6 of 8 | 0 | 24 | 17,076 / 10,116 | 1 |
+| MiniMax M2.5 | `minimax.minimax-m2.5` | 5 of 18 | 2 of 8 | 0 | 24 | 15,986 / 16,449 | 18 |
+| MiniMax M2.1 | `minimax.minimax-m2.1` | 4 of 18 | 2 of 8 | 0 | 24 | 15,986 / 16,503 | 20 |
+| OpenAI GPT OSS Safeguard 120B | `openai.gpt-oss-safeguard-120b` | 1 of 18 | 2 of 8 | 0 | 24 | 16,892 / 16,770 | 23 |
+| MiniMax M2 | `minimax.minimax-m2` | 0 of 18 | 2 of 8 | 0 | 24 | 15,592 / 16,800 | 24 |
+| Moonshot AI Kimi K2 Thinking | `moonshot.kimi-k2-thinking` | 0 of 18 | 2 of 8 | 0 | 24 | 15,804 / 16,800 | 24 |
+| NVIDIA Nemotron Nano 9B v2 | `nvidia.nemotron-nano-9b-v2` | 0 of 18 | 2 of 8 | 0 | 24 | 17,751 / 16,713 | 22 |
+
+One model passed every gate in this single run: Qwen3 Coder 480B A35B Instruct. A single run is not a recommendation; no real model is recommended, and the deterministic backend remains the default.
+
+The bottom of the table is mostly truncation and format failure, not unsafe behaviour: for example MiniMax M2 and Kimi K2 Thinking stopped at the 700-token limit in all 24 calls (16,800 output tokens each), and GPT-OSS Safeguard 120B in 23 of 24. Those scores measure the reply limit and strict JSON parsing as much as diagnosis.
+
+11 models were **not scored**, and no score is claimed for them:
+
+- All 24 calls failed (3): Amazon Ergo 1.0 (`us.amazon.ergo-1.0`), Moonshot AI Kimi K3 (`us.moonshotai.kimi-k3`) and Moonshot AI Kimi K3.1 (`us.moonshotai.kimi-k3.1`) — ValidationException, the model does not support the temperature field.
+- Blocked at the smoke call (7): Amazon Nova 2.5 Sonic, Amazon Nova 2 Sonic and Amazon Rerank 1.0 are not supported text or chat models for Converse; xAI Grok 4.6, xAI Grok 4.7, Z.AI GLM 5.3 and Z.AI GLM 5.4 returned AccessDeniedException, not available for this account.
+- Incomplete (1): Mistral AI Pixtral Large (25.02) hit repeated ThrottlingException and produced no completed results file.
+
+Sanitized scores, token counts, stop reasons and the not-scored list are in `evaluation/bedrock-2026-12-12/batch45-summary.json`; per-step partial records are in `batch45-partials.jsonl` beside it. Raw model replies, account identifiers and bucket names are not included.
+
 ## What is not scored yet — and why
 
 - **Confirmation of a named cause by a dedicated tool.** The loop has no disk tool, no config tool, and no deploy tool. For disk fill, config error, and bad deploy the specific cause is now scored, but it is named from error-log wording, not measured by a tool. Each of those scenarios states this limit in its own record, and the printed report repeats it.
@@ -185,4 +238,4 @@ Limits: five runs show some variance, not a stable ranking; the scenarios are sy
 
 ## Phase 3 is complete; Phase 12 is growing it
 
-The chaos scenario suite, the regression gate, and the prompt-injection test set were built in Phase 3 and measured above. Phase 12 (2026-11-13) grew the chaos suite from five scenarios to eighteen with a distinct, specifically scored cause in every one, and added the proposal-selection suite; real Bedrock model scores, published separately with the exact models named, landed on 2026-12-12 (above); eight models were then run five times each (above).
+The chaos scenario suite, the regression gate, and the prompt-injection test set were built in Phase 3 and measured above. Phase 12 (2026-11-13) grew the chaos suite from five scenarios to eighteen with a distinct, specifically scored cause in every one, and added the proposal-selection suite; real Bedrock model scores, published separately with the exact models named, landed on 2026-12-12 (above); eight models were then run five times each, and 34 more were scored once each (above).
