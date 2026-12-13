@@ -49,6 +49,8 @@ dev = [
     "httpx>=0.27",
     # The Bedrock client's tests check requests against botocore's API model.
     "boto3>=1.34",
+    # The Azure Monitor sign-in tests make and check Entra ID-style tokens.
+    "PyJWT[crypto]>=2.10",
 ]
 server = [
     "fastapi>=0.110",
@@ -58,6 +60,10 @@ server = [
 # Only for scoring a real Amazon Bedrock model (ROADMAP M4.8).
 bedrock = [
     "boto3>=1.34",
+]
+# Only for checking Azure Monitor "Secure Webhook" sign-ins (ROADMAP M4.10).
+azure = [
+    "PyJWT[crypto]>=2.10",
 ]
 
 [project.urls]
