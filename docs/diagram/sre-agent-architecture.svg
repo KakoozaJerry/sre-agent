@@ -222,11 +222,11 @@
 <text x="54.0" y="3342.0" font-family="'DejaVu Sans Mono', monospace" font-size="13.5" font-weight="400" fill="#4B5563" text-anchor="start">lab/aws (lab_app.py)</text>
 <text x="54.0" y="3362.0" font-family="Inter, 'DejaVu Sans', sans-serif" font-size="15" font-weight="400" fill="#334155" text-anchor="start">One instance, Session Manager only: checkout</text>
 <text x="54.0" y="3382.0" font-family="Inter, 'DejaVu Sans', sans-serif" font-size="15" font-weight="400" fill="#334155" text-anchor="start">service, Prometheus, Alertmanager, the agent</text>
-<rect x="458.0" y="3294.0" width="400.0" height="107.0" rx="10" fill="#FFFFFF" stroke="#4B5563" stroke-width="1.5" stroke-dasharray="7 5"/>
+<rect x="458.0" y="3294.0" width="400.0" height="107.0" rx="10" fill="#FFFFFF" stroke="#4B5563" stroke-width="1.5"/>
 <text x="470.0" y="3323.0" font-family="Inter, 'DejaVu Sans', sans-serif" font-size="17" font-weight="600" fill="#0F172A" text-anchor="start">AWS serverless scoring lab</text>
 <text x="470.0" y="3342.0" font-family="'DejaVu Sans Mono', monospace" font-size="13.5" font-weight="400" fill="#4B5563" text-anchor="start">lab/aws-serverless</text>
 <text x="470.0" y="3362.0" font-family="Inter, 'DejaVu Sans', sans-serif" font-size="15" font-weight="400" fill="#334155" text-anchor="start">Lambda in front of Bedrock Nova, $10 budget cap.</text>
-<text x="470.0" y="3382.0" font-family="Inter, 'DejaVu Sans', sans-serif" font-size="15" font-weight="400" fill="#334155" text-anchor="start">Proposed: draft PR #28, not merged</text>
+<text x="470.0" y="3382.0" font-family="Inter, 'DejaVu Sans', sans-serif" font-size="15" font-weight="400" fill="#334155" text-anchor="start">For check bedrock --lambda; not yet run in AWS</text>
 <line x1="290.3" y1="492.5" x2="324.3" y2="492.5" stroke="#334155" stroke-width="2" marker-end="url(#ah)"/>
 <line x1="575.7" y1="492.5" x2="609.7" y2="492.5" stroke="#334155" stroke-width="2" marker-end="url(#ah)"/>
 <line x1="433.0" y1="1425.5" x2="467.0" y2="1425.5" stroke="#334155" stroke-width="2" marker-end="url(#ah)"/>
@@ -255,7 +255,5 @@
 <text x="450.0" y="2680.0" font-family="Inter, 'DejaVu Sans', sans-serif" font-size="14" font-weight="400" fill="#64748B" text-anchor="middle">Around the agent: offline checks and where it runs</text>
 <line x1="24" y1="3447" x2="64" y2="3447" stroke="#334155" stroke-width="2.5" marker-end="url(#ah)"/>
 <text x="74.0" y="3452.0" font-family="Inter, 'DejaVu Sans', sans-serif" font-size="14" font-weight="400" fill="#334155" text-anchor="start">Flow while the agent runs</text>
-<rect x="324" y="3436" width="40" height="22" rx="5" fill="#FFF" stroke="#334155" stroke-width="1.5" stroke-dasharray="6 4"/>
-<text x="374.0" y="3452.0" font-family="Inter, 'DejaVu Sans', sans-serif" font-size="14" font-weight="400" fill="#334155" text-anchor="start">Proposed, not merged</text>
 <text x="24.0" y="3487.0" font-family="Inter, 'DejaVu Sans', sans-serif" font-size="14" font-weight="400" fill="#64748B" text-anchor="start">Source: github.com/KakoozaJerry/sre-agent  ·  docs/architecture.md</text>
 </svg>

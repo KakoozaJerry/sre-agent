@@ -10,7 +10,10 @@ runs while you are not scoring, so it costs nothing when idle.
 Use the [EC2 lab](../aws/README.md) to watch the agent diagnose a live
 workload. Use this lab to measure how a real model does on the same
 18 chaos scenarios, regression gate and injection set, and what each
-run costs.
+run costs. It reruns the published benchmark in
+[docs/evaluation.md](../../docs/evaluation.md) (eight models, five
+runs each, 12 December 2026) with the same scorer and the same
+700-token reply cap, so your numbers can be checked against those.
 
 ![Architecture of the serverless Bedrock scoring lab: your laptop invokes one Lambda function, which calls Amazon Nova through Bedrock, logs token counts to CloudWatch Logs and can keep scores in a private S3 bucket, with an AWS Budgets kill switch on the function's role](diagram/sre-agent-aws-serverless-lab-architecture.png)
 
@@ -47,18 +50,22 @@ Prices for us-west-2, read from the AWS Price List API on
 | CloudWatch Logs, S3 | a few cents a year at this volume |
 | AWS Budgets with one budget action | free (the first 62 action-enabled budget-days each month are free) |
 
-One scoring run sends 24 prompts. The longest is about 1,800
-characters, so the 12,000-character cap leaves plenty of room.
+One scoring run sends 24 prompts. The longest is about 2,400
+characters, so the 12,000-character cap leaves plenty of room. The
+token counts below were measured in the published runs on
+12 December 2026 (five runs per model, called directly, not through
+this function; `evaluation/bedrock-2026-12-12/repeat-summary.json`).
 
-| One full scoring run | Cost |
-|---|---|
-| Nova Lite | **about $0.005** |
-| Nova 2 Lite | **about $0.05 at most** (every reply at the 700-token cap) |
-| Lambda | about $0.001 |
-| **Idle** | **$0** |
+| One full scoring run | Tokens in / out (mean) | Cost |
+|---|---|---|
+| Nova Lite | about 18,000 / 6,700 | **about $0.003** |
+| Nova 2 Lite | about 15,900 / 7,300 | **about $0.025** |
+| Lambda (24 calls, at most 10 s each) | | under $0.001 |
+| **Idle** | | **$0** |
 
-So $10 a month covers about 200 Nova 2 Lite runs, or about 2,000 Nova
-Lite runs. The worst case is a loop that calls the function as fast
+So $10 a month covers about 400 Nova 2 Lite runs, or a few thousand
+Nova Lite runs. Even with every reply at the 700-token cap, a run
+stays under $0.06 on Nova 2 Lite. The worst case is a loop that calls the function as fast
 as it can: with concurrency 2, full-size prompts and Nova 2 Lite, that
 is roughly **$7 an hour**. The budget's kill switch stops it, but only
 once AWS Budgets has seen the spend, which can take several hours
@@ -130,6 +137,11 @@ the prices you gave, and writes each step to `evaluation/runs/` as it
 goes. With `--lambda`, each call goes through the function, replies
 default to the function's 700-token cap, and your laptop needs only
 `lambda:InvokeFunction`, not Bedrock rights.
+
+To rerun one of the other six published models, add its id to
+`allowed_model_ids` in `terraform.tfvars` (for example
+`"qwen.qwen3-32b-v1:0"`), apply, and pass the same id and its prices.
+The function's role is widened to exactly the ids on that list.
 
 The `us.` model ids are US cross-region inference profiles: Bedrock
 may serve a call in us-east-1, us-east-2 or us-west-2. Your prompts

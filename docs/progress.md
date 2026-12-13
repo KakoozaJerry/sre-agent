@@ -7,9 +7,9 @@ What has been built, what changed, and what is next. Newest first. Kept delibera
 ## 13 December 2026 — a serverless Bedrock scoring lab
 
 - `lab/aws-serverless/` sets up, with Terraform, one Lambda function between your laptop and two Amazon Nova models on Bedrock. Nothing listens on a network and nothing runs while idle, so it costs nothing until you score a model.
-- `sre-agent check bedrock --lambda bedrock-test-lab` scores a model through it. The function refuses other models and prompts over 12,000 characters, caps replies at 700 tokens, and never logs or stores a prompt or a reply. A full run costs about $0.005 on Nova Lite and at most about $0.05 on Nova 2 Lite (prices read 12 December 2026).
+- `sre-agent check bedrock --lambda bedrock-test-lab` scores a model through it. The function refuses other models and prompts over 12,000 characters, caps replies at 700 tokens, and never logs or stores a prompt or a reply. A full run costs about $0.003 on Nova Lite and about $0.025 on Nova 2 Lite, from the tokens measured in the published 12 December 2026 runs.
 - A $10 monthly budget on Bedrock alone emails at 50%, 80% and 100%, and at 100% attaches a deny-all-Bedrock policy to the function's role. Budget data can lag by hours, so the caps come first.
-- It comes with an architecture diagram in the same style as the EC2 lab's. CI checks the Terraform; the tests use fake AWS clients. It has not been run in a real AWS account yet. It builds on the Bedrock client above. Nothing was merged.
+- It comes with an architecture diagram in the same style as the EC2 lab's. CI checks the Terraform; the tests use fake AWS clients. It has not been run in a real AWS account yet. It reuses the Bedrock client and `check bedrock` from M4.8, and the architecture page and diagram now show it as part of the repository rather than a proposal. Nothing was merged.
 
 ## 13 December 2026 — an architecture diagram of the agent
 

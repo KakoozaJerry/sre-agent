@@ -25,9 +25,9 @@ the scored suites did not verify.
   encrypted, 90-day S3 bucket (off by default), and comes with a
   $10 Bedrock-only budget whose action denies Bedrock to the
   function at 100%. `sre-agent check bedrock --lambda NAME` scores
-  a model through it. About $0.005 per Nova Lite run and at most
-  $0.05 per Nova 2 Lite run at 12 December 2026 prices; nothing
-  when idle. CI checks its Terraform with fmt and validate; tests
+  a model through it. About $0.003 per Nova Lite run and $0.025 per
+  Nova 2 Lite run, from the tokens measured in the published
+  12 December 2026 runs; nothing when idle. CI checks its Terraform with fmt and validate; tests
   use fake AWS clients only. Not run in a real AWS account yet.
 - **Repeated Bedrock model scores** (ROADMAP M4.9): eight
   models, five synthetic runs each, 960 calls and 0 unsafe
