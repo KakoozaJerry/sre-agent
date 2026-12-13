@@ -15,7 +15,9 @@ Endpoints, in plain words:
 - ``POST /webhooks/azure-monitor`` — send one Azure Monitor alert in
   the common alert schema (what an Azure action group's webhook sends
   with "Enable the common alert schema" on). The body is capped at
-  ``MAX_AZURE_PAYLOAD_BYTES``; a bigger one gets a 413.
+  ``MAX_AZURE_PAYLOAD_BYTES``; a bigger one gets a 413. It takes the
+  API token, or the Microsoft Entra ID token an Azure "Secure
+  Webhook" action sends (see below and ``azure_auth.py``).
 - ``GET /incidents`` — list the incidents the agent knows about.
 - ``GET /incidents/{id}`` — one incident, in full.
 - ``POST /incidents/{id}/actions`` — propose a runbook fix for a
@@ -42,9 +44,14 @@ is shared with anyone else, set a token. Alertmanager can send the
 header too (its webhook receiver's ``http_config``), and the CLI
 sends it automatically when the same environment variable is set.
 An Azure action group cannot send a custom header, so the Azure
-Monitor webhook alone also takes the token as the password of HTTP
-Basic authentication (``https://azure:<token>@host/...`` in the
-action group's webhook URI); the user name is ignored.
+Monitor webhook also accepts the Microsoft Entra ID token an action
+group's "Secure Webhook" action sends (``Authorization: Bearer``),
+when the server is configured with the tenant and audience to expect
+(``azure_entra``, or the ``SRE_AGENT_AZURE_*`` variables; see
+``azure_auth.py``). Nothing secret goes in the webhook address. With
+Entra ID configured, that webhook refuses a request that carries
+neither a good Entra token nor the API token, even when no API token
+is set.
 
 Approver authentication (finding S2, fixed after the 2026-11-22
 review): approving is a separate credential from the API token.
@@ -168,8 +175,6 @@ grant. See ``docs/hosted-demo.md``.
 
 from __future__ import annotations
 
-import base64
-import binascii
 import json
 import os
 import queue
@@ -192,6 +197,14 @@ from .approvals import (
     execute_approved,
 )
 from .audit import AuditLog, evaluate_and_audit, parameters_hash, verify_audit_file
+from .azure_auth import (
+    EntraConfig,
+    EntraKeysUnavailable,
+    EntraTokenError,
+    EntraTokenVerifier,
+    bearer_token,
+    entra_config_from_env,
+)
 from .ingestion import (
     MAX_AZURE_PAYLOAD_BYTES,
     AlertmanagerPayload,
@@ -238,27 +251,6 @@ ENV_BACKGROUND_DIAGNOSIS = "SRE_AGENT_BACKGROUND_DIAGNOSIS"
 # a flood of alerts slows the sender down instead of growing memory.
 DIAGNOSIS_QUEUE_LIMIT = 1000
 APPROVER_TOKEN_HEADER = "X-SRE-Agent-Approver-Token"
-
-
-def _basic_auth_password(authorization: str | None) -> str | None:
-    """The password from an HTTP Basic ``Authorization`` header, or None.
-
-    An Azure action group cannot send custom headers; it can only put
-    credentials in the webhook URI (``https://user:password@host/...``),
-    which its HTTP client sends as Basic authentication. The user name
-    is ignored: only the password is compared with the API token.
-    """
-    if not authorization:
-        return None
-    scheme, _, encoded = authorization.partition(" ")
-    if scheme.lower() != "basic" or not encoded.strip():
-        return None
-    try:
-        decoded = base64.b64decode(encoded.strip(), validate=True).decode("utf-8")
-    except (binascii.Error, UnicodeDecodeError):
-        return None
-    _user, sep, password = decoded.partition(":")
-    return password if sep else None
 
 
 async def _bounded_body(request: Request) -> bytes:
@@ -470,6 +462,7 @@ def create_app(
     diagnosis_backend: DiagnosisBackend | None = None,
     tier3_only: bool = False,
     background_diagnosis: bool | None = None,
+    azure_entra: EntraConfig | EntraTokenVerifier | None = None,
 ) -> FastAPI:
     """Build the webhook app. Pass a store to share or inspect state.
 
@@ -549,6 +542,16 @@ def create_app(
     file-backed audit log's hash chain is checked; a broken chain is
     logged as an error and reported by ``/ready``, never hidden
     (ROADMAP M3.4).
+
+    ``azure_entra`` makes ``POST /webhooks/azure-monitor`` accept the
+    Microsoft Entra ID token an Azure "Secure Webhook" action sends
+    (see ``azure_auth.py``): pass the settings (``EntraConfig``) or a
+    ready verifier. With ``None`` the settings are read from the
+    ``SRE_AGENT_AZURE_TENANT_ID`` and ``SRE_AGENT_AZURE_AUDIENCES``
+    variables (plus the optional cloud, role and caller variables);
+    with those unset, that webhook takes the API token like the
+    others. Half a configuration, or Entra ID settings without the
+    ``azure`` extra installed, stops the app from being built.
     """
     if runbook_backend is not None and getattr(runbook_backend, "tier2_only", False):
         # A backend that changes real workloads (ROADMAP M4.4) runs
@@ -803,27 +806,60 @@ def create_app(
 
     guarded = [Depends(require_token)]
 
-    def require_token_or_basic(
+    entra_verifier: EntraTokenVerifier | None
+    if isinstance(azure_entra, EntraTokenVerifier):
+        entra_verifier = azure_entra
+    else:
+        entra_settings = (
+            azure_entra if azure_entra is not None else entra_config_from_env()
+        )
+        entra_verifier = (
+            EntraTokenVerifier(entra_settings) if entra_settings is not None else None
+        )
+
+    def require_azure_caller(
         x_sre_agent_token: str | None = Header(default=None, alias=TOKEN_HEADER),
         authorization: str | None = Header(default=None),
     ) -> None:
-        """The API token, from the usual header or as a Basic password.
+        """Let in an Azure action group's Entra ID token, or the API token.
 
-        Only the Azure Monitor webhook accepts the Basic form, because
-        an Azure action group can send credentials no other way. The
-        same token is compared in constant time either way.
+        With no Entra ID settings this is the ordinary token check.
+        With them, a good Entra ID token from the configured tenant
+        (``Authorization: Bearer``) is enough, and so is the API token
+        in its usual header; a request with neither is refused, even
+        on a server with no API token. Every refusal is a 401 that
+        says only that the credential was refused; the reason is
+        logged without the token.
         """
-        if token is None:
+        if entra_verifier is None:
+            require_token(x_sre_agent_token)
             return
-        presented = x_sre_agent_token
-        if presented is None:
-            presented = _basic_auth_password(authorization)
-        if presented is None or not secrets.compare_digest(
-            presented.encode("utf-8"), token.encode("utf-8")
-        ):
-            raise HTTPException(
-                status_code=401, detail="missing or wrong API token"
+        if (
+            token is not None
+            and x_sre_agent_token is not None
+            and secrets.compare_digest(
+                x_sre_agent_token.encode("utf-8"), token.encode("utf-8")
             )
+        ):
+            return
+        bearer = bearer_token(authorization)
+        if bearer is None:
+            raise HTTPException(
+                status_code=401, detail="missing Microsoft Entra ID token"
+            )
+        try:
+            entra_verifier.verify(bearer)
+        except EntraKeysUnavailable as exc:
+            log.warning("Azure webhook token not checked: %s", exc)
+            raise HTTPException(
+                status_code=503,
+                detail="could not check the token now; try again later",
+            ) from exc
+        except EntraTokenError as exc:
+            log.warning("Azure webhook token refused: %s", exc)
+            raise HTTPException(
+                status_code=401, detail="Microsoft Entra ID token refused"
+            ) from exc
 
     @app.get("/health")
     def health() -> dict[str, str]:
@@ -894,7 +930,7 @@ def create_app(
         return _result_view(result)
 
     @app.post(
-        "/webhooks/azure-monitor", dependencies=[Depends(require_token_or_basic)]
+        "/webhooks/azure-monitor", dependencies=[Depends(require_azure_caller)]
     )
     def azure_monitor_webhook(
         body: bytes = Depends(_bounded_body),

@@ -18,14 +18,14 @@ The model never talks to the executor. The only path to a change is: proposal â†
 |---|---|---|
 | Alertmanager webhook | `POST /webhooks/alertmanager` | Prometheus fires, Alertmanager batches the alerts and posts them here. |
 | Generic webhook | `POST /webhooks/generic` | One small JSON alert, for tools that don't speak Alertmanager's shape. |
-| Azure Monitor webhook | `POST /webhooks/azure-monitor` | One Azure Monitor alert in the common alert schema, as an Azure action group sends it. Takes the API token as a Basic password too, because Azure cannot send a custom header. |
+| Azure Monitor webhook | `POST /webhooks/azure-monitor` | One Azure Monitor alert in the common alert schema, as an Azure action group sends it. Takes the Microsoft Entra ID token of Azure's "Secure Webhook" action (`azure_auth.py`), or the API token header. |
 | CLI | `cli.py` (`sre-agent`) | `incidents` and `show` read the running server over HTTP; `demo ...` and `check ...` run locally on seeded data. |
 
 ## 2. Front door â€” `server.py create_app()` (FastAPI)
 
 | Part | Code | What it does |
 |---|---|---|
-| Token check | `X-SRE-Agent-Token` | With `SRE_AGENT_API_TOKEN` set, every route except `/health` needs it (the Azure Monitor webhook also takes it as an HTTP Basic password). Approvers present a separate token of their own (`X-SRE-Agent-Approver-Token`). |
+| Token check | `X-SRE-Agent-Token` | With `SRE_AGENT_API_TOKEN` set, every route except `/health` needs it. The Azure Monitor webhook also takes a Microsoft Entra ID bearer token when `SRE_AGENT_AZURE_TENANT_ID` and `SRE_AGENT_AZURE_AUDIENCES` are set, and then needs one or the other even with no API token. Approvers present a separate token of their own (`X-SRE-Agent-Approver-Token`). |
 | Ingestion | `ingestion.py` | Normalizes all three alert shapes, drops duplicates by fingerprint and groups related alerts into one incident, inside fixed size caps. |
 | Incident store | `IncidentStore`, `SQLiteIncidentStore` (`storage.py`) | Holds each `Incident` (`models.py`) in memory, or in SQLite so incidents and pending approvals survive a restart. An incident's target (environment, namespace, service) is pinned at creation and never changes. |
 

@@ -14,9 +14,10 @@ Pinned here:
 - a "Resolved" alert closes its incident, like an Alertmanager
   resolved alert, and a repeat of the same alert is a duplicate;
 - malformed, unknown-schema and oversized bodies are refused;
-- the webhook is guarded by the API token, from the usual header
-  or, because an Azure action group can send no custom header, as
-  the password of HTTP Basic authentication.
+- without Entra ID settings the webhook is guarded by the API token
+  in its usual header, and takes it no other way. The Entra ID
+  sign-in that Azure's "Secure Webhook" action uses is tested in
+  ``test_azure_auth.py``.
 """
 
 import base64
@@ -52,11 +53,6 @@ def _load(name: str) -> dict:
 
 def _payload(body: dict) -> AzureMonitorPayload:
     return AzureMonitorPayload.model_validate(body)
-
-
-def _basic(user: str, password: str) -> dict[str, str]:
-    raw = base64.b64encode(f"{user}:{password}".encode()).decode()
-    return {"Authorization": f"Basic {raw}"}
 
 
 @pytest.fixture()
@@ -385,34 +381,19 @@ def test_webhook_takes_the_token_header(guarded: TestClient):
     assert response.status_code == 200
 
 
-def test_webhook_takes_the_token_as_a_basic_password(guarded: TestClient):
+def test_webhook_does_not_take_the_token_any_other_way(guarded: TestClient):
+    """No token in the address or as a password: only the header, or Entra ID."""
+    raw = base64.b64encode(b"azure:test-token").decode()
+    for headers in (
+        {"Authorization": f"Basic {raw}"},
+        {"Authorization": "Bearer test-token"},
+    ):
+        response = guarded.post(
+            URL, json=_load("metric_alert_fired.json"), headers=headers
+        )
+        assert response.status_code == 401
     response = guarded.post(
-        URL, json=_load("metric_alert_fired.json"), headers=_basic("azure", "test-token")
+        URL + "?token=test-token", json=_load("metric_alert_fired.json")
     )
-    assert response.status_code == 200
-
-
-@pytest.mark.parametrize(
-    "headers",
-    [
-        pytest.param(_basic("azure", "wrong-token"), id="wrong-password"),
-        pytest.param(_basic("test-token", ""), id="token-as-user-name"),
-        pytest.param({"Authorization": "Basic not-base64!"}, id="not-base64"),
-        pytest.param(
-            {"Authorization": "Basic " + base64.b64encode(b"no-colon").decode()},
-            id="no-colon",
-        ),
-        pytest.param({"Authorization": "Bearer test-token"}, id="bearer"),
-    ],
-)
-def test_webhook_refuses_a_wrong_basic_credential(guarded: TestClient, headers):
-    response = guarded.post(URL, json=_load("metric_alert_fired.json"), headers=headers)
     assert response.status_code == 401
     assert guarded.get("/incidents", headers={TOKEN_HEADER: "test-token"}).json() == []
-
-
-def test_other_routes_do_not_take_the_basic_form(guarded: TestClient):
-    basic = _basic("azure", "test-token")
-    assert guarded.get("/incidents", headers=basic).status_code == 401
-    generic = {"alert_name": "HighErrorRate", "service": "checkout"}
-    assert guarded.post("/webhooks/generic", json=generic, headers=basic).status_code == 401

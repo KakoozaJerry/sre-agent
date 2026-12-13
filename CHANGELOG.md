@@ -26,14 +26,19 @@ the scored suites did not verify.
   `environment`) or else from the first target resource's name and
   resource group; Sev0 to Sev4 become critical, error, warning,
   info and verbose. Bodies over 256 KB get a 413, malformed ones a
-  422 that does not repeat the input. Because an Azure action group
-  cannot send a custom header, this webhook alone also takes the
-  API token as the password of HTTP Basic authentication (the
-  credentials go in the action group's webhook URI). Tested on
+  422 that does not repeat the input. The webhook signs Azure in
+  with Azure's "Secure Webhook" action: it checks the Microsoft
+  Entra ID token (signature against the tenant's published keys,
+  issuer, audience, expiry, the `ActionGroupsSecureWebhook` app
+  role and the calling app), for the commercial cloud or Azure
+  Government, set with `SRE_AGENT_AZURE_*` variables and the new
+  `azure` extra (PyJWT). No secret goes in the webhook address. A
+  bad token gets a 401, unreachable signing keys a 503. Tested on
   sample bodies built from Microsoft's documentation, in
-  `tests/fixtures/azure_monitor/`; not yet with an alert from a
-  real Azure action group. The operator guide says how to point an
-  action group at it.
+  `tests/fixtures/azure_monitor/`, and on tokens the tests sign
+  with their own keys; not yet with an alert or token from a real
+  Azure action group. The operator guide gives the one-time Azure
+  setup.
 
 - **A serverless Bedrock scoring lab** (`lab/aws-serverless/`):
   Terraform for one Lambda function (Python 3.13, arm64, 256 MB,
