@@ -88,7 +88,7 @@ CI runs `evaluate`, `regression`, `injection`, `tier3` and `security` on every c
 | `check injection` | `injection.py` | Hostile text planted in logs, statuses, metric labels and alerts must change nothing. |
 | `check proposal`, `check tier3` | `proposal_selection.py`, `tier3.py` | Which fix a diagnosis selects; Tier 3 and kill switch drills. |
 | `check security` | `security_review/` | Probes that attack the agent's own surface, plus the written findings. |
-| `check bedrock` | `score_bedrock_model` → `backend_scores.score_backend` | The three scored suites run with a Bedrock model, with token counts. |
+| `check bedrock` | `score_bedrock_model` → `backend_scores.score_backend` | The three scored suites run with a Bedrock model, with token counts. With `--lambda`, every call goes through the serverless lab's function (`bedrock_lambda.LambdaConverseRuntime`). |
 
 ## Where it runs
 
@@ -98,7 +98,7 @@ CI runs `evaluate`, `regression`, `injection`, `tier3` and `security` on every c
 | Docker Compose demo | `demo_live.py` | Reads a live Prometheus and a sample service ([demo.md](demo.md)). |
 | Hosted demo | `hosted_demo.py` | The public-safe build, which refuses to start without a token ([hosted-demo.md](hosted-demo.md)). |
 | AWS lab, EC2 + k3s | `lab/aws`, `lab_app.py` | One instance reached only through Session Manager, running the checkout service, Prometheus, Alertmanager and the agent ([lab/aws/README.md](../lab/aws/README.md)). Fixes are off unless the lab turns them on. |
-| AWS serverless scoring lab | `lab/aws-serverless` | Proposed in draft PR #28, not merged: a Lambda function in front of Bedrock Nova models with a budget cap, for `check bedrock`. Drawn dashed. |
+| AWS serverless scoring lab | `lab/aws-serverless`, `bedrock_lambda.py` | One Lambda function in front of two Bedrock Nova models, with a model list, prompt and reply caps, and a $10 Bedrock budget whose kill switch denies Bedrock at 100%. `check bedrock --lambda` scores a model through it with the same Bedrock client ([lab/aws-serverless/README.md](../lab/aws-serverless/README.md)). Not yet run in a real AWS account. |
 
 ## Repository layout
 
@@ -114,6 +114,7 @@ src/sre_agent/
     memory.py              past incidents and runbook records, advice only
     model_backend.py       diagnosis backends and the ModelClient protocol
     bedrock_client.py      the opt-in Amazon Bedrock model client
+    bedrock_lambda.py      sends that client's calls through the serverless lab's function
     model_proposals.py     model-proposed fixes, through the normal path
     policy.py              autonomy tiers, runbook catalogue, the policy engine
     runbooks.py            runbook library and executor
@@ -135,5 +136,6 @@ src/sre_agent/
     cli.py                 the sre-agent command
     config.py, logging_config.py, evaluation_page.py
 lab/aws/                   the EC2 + k3s test lab
+lab/aws-serverless/        the serverless Bedrock scoring lab (Lambda + budget kill switch)
 docs/                      this documentation set
 ```

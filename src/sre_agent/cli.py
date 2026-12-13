@@ -128,7 +128,10 @@ the policy engine, and approves nothing. Memory is not wired
 into the live server or the reasoning loop yet.
 
 ``check bedrock`` (alias ``bedrock-check``) scores one real
-Amazon Bedrock model (see bedrock_client.py): the chaos suite,
+Amazon Bedrock model (see bedrock_client.py). With ``--lambda
+FUNCTION`` the calls go through the serverless scoring lab's
+function instead (lab/aws-serverless, bedrock_lambda.py), with its
+caps, budget kill switch and narrow role. It scores the chaos suite,
 the regression gate and the injection set, run with a
 language-model backend over that model, exactly as
 ``score_backend`` scores any backend. It is the one command that
@@ -178,12 +181,14 @@ from .approvals import ApprovalError, approve_pending, create_pending, execute_a
 from .audit import AuditLog, evaluate_and_audit
 from .backend_url import validate_backend_url
 from .bedrock_client import (
+    BedrockError,
     BedrockScoreRun,
     BedrockUnavailable,
     default_partial_path,
     resolve_settings,
     score_bedrock_model,
 )
+from .bedrock_lambda import LambdaConverseRuntime, default_run_id
 from .evaluation import EvaluationReport, run_evaluation
 from .injection import InjectionReport, run_injection_suite
 from .memory import MemoryReport, demo_memory
@@ -278,7 +283,7 @@ USAGE = """Usage:
                                          fails)
   sre-agent check bedrock --model-id ID [--region REGION]
         [--partial PATH] [--baseline PATH] [--max-tokens N]
-        [--input-price USD --output-price USD]
+        [--input-price USD --output-price USD] [--lambda FUNCTION]
                                          Score one Amazon Bedrock model on
                                          the chaos suite, the regression
                                          gate and the injection set. Calls
@@ -291,7 +296,10 @@ USAGE = """Usage:
                                          SRE_AGENT_BEDROCK_REGION (or
                                          AWS_REGION). Prices are USD per
                                          million tokens, for the cost line.
-                                         Exit 1 unless every gate passes
+                                         With --lambda, calls go through the
+                                         serverless scoring lab (lab/aws-
+                                         serverless). Exit 1 unless every
+                                         gate passes
   sre-agent demo diagnose                Same as: diagnose
   sre-agent demo approve --by NAME       Same as: approve-demo --by NAME
   sre-agent demo postmortem              Same as: postmortem-demo
@@ -601,6 +609,10 @@ def run_demo_approval(
     return 0
 
 
+# The scoring lab's function cuts every reply to this many tokens
+# (lab/aws-serverless, max_output_tokens), so asking for more is wasted.
+LAB_MAX_OUTPUT_TOKENS = 700
+
 _BEDROCK_VALUE_FLAGS = (
     "--model-id",
     "--region",
@@ -609,6 +621,7 @@ _BEDROCK_VALUE_FLAGS = (
     "--max-tokens",
     "--input-price",
     "--output-price",
+    "--lambda",
 )
 
 
@@ -651,6 +664,7 @@ def run_bedrock_check(
     args: list[str],
     *,
     score: Callable[..., BedrockScoreRun] | None = None,
+    lambda_runtime: Callable[..., LambdaConverseRuntime] | None = None,
 ) -> int:
     """Score one Bedrock model and print its scores and token use."""
     opts = _parse_bedrock_args(args)
@@ -669,11 +683,30 @@ def run_bedrock_check(
     except (OSError, ValueError) as exc:
         raise CliError(f"the baseline file at {baseline_path} could not be read: {exc}") from exc
     partial_path = Path(opts["partial"]) if "partial" in opts else default_partial_path(model_id)
-    print(
-        f"Scoring Bedrock model {model_id} in {region}. This calls Bedrock with "
-        "your AWS credentials and is billed to your AWS account."
-    )
+    function_name = opts.get("lambda", "").strip()
+    extra: dict[str, Any] = {}
+    runtime: LambdaConverseRuntime | None = None
+    if "lambda" in opts:
+        if not function_name:
+            raise CliError("--lambda needs the scoring lab's function name")
+        try:
+            runtime = (lambda_runtime or LambdaConverseRuntime)(
+                function_name, region, run_id=default_run_id(model_id)
+            )
+        except BedrockUnavailable as exc:
+            raise CliError(str(exc)) from exc
+        extra["runtime_client"] = runtime
+        print(
+            f"Scoring Bedrock model {model_id} through the scoring lab's function "
+            f"{function_name} in {region}. Bedrock use is billed to your AWS account."
+        )
+    else:
+        print(
+            f"Scoring Bedrock model {model_id} in {region}. This calls Bedrock with "
+            "your AWS credentials and is billed to your AWS account."
+        )
     print(f"Each finished step is written to {partial_path} as it happens.")
+    default_tokens = LAB_MAX_OUTPUT_TOKENS if runtime is not None else 1024
     run = score if score is not None else score_bedrock_model
     try:
         result = run(
@@ -681,13 +714,25 @@ def run_bedrock_check(
             region,
             baseline,
             partial_path=partial_path,
-            max_tokens=int(max_tokens) if max_tokens is not None else 1024,
+            max_tokens=int(max_tokens) if max_tokens is not None else default_tokens,
             input_price_per_mtok=input_price,
             output_price_per_mtok=output_price,
+            **extra,
         )
     except BedrockUnavailable as exc:
         raise CliError(str(exc)) from exc
     print(result.render_text())
+    if runtime is not None:
+        try:
+            key = runtime.record_scores(
+                result.scores,
+                calls=result.usage.calls,
+                input_tokens=result.usage.input_tokens,
+                output_tokens=result.usage.output_tokens,
+            )
+            print(f"  Scores kept in the scoring lab's results bucket at {key}")
+        except BedrockError as exc:
+            print(f"  Scores not kept in the scoring lab ({exc}); they are in the file above.")
     return 0 if result.scores.passes_all_gates else 1
 
 
@@ -834,6 +879,7 @@ def main(
     run_demo_adapters: Callable[[], AdaptersDemoReport] | None = None,
     run_security: Callable[[], SecurityReport] | None = None,
     score_bedrock: Callable[..., BedrockScoreRun] | None = None,
+    bedrock_lambda_runtime: Callable[..., LambdaConverseRuntime] | None = None,
 ) -> int:
     """Run one CLI command. Returns the process exit code."""
     args = list(sys.argv[1:] if argv is None else argv)
@@ -929,7 +975,9 @@ def main(
                 return 1
             return 0
         if command == "bedrock-check":
-            return run_bedrock_check(rest, score=score_bedrock)
+            return run_bedrock_check(
+                rest, score=score_bedrock, lambda_runtime=bedrock_lambda_runtime
+            )
         if command == "regression-check":
             baseline_path, update_baseline = _parse_regression_args(rest)
             return run_regression_check(

@@ -408,7 +408,14 @@ def test_nothing_else_builds_a_bedrock_client() -> None:
         if re.search(r"^\s*from \S*bedrock_client import|^\s*import \S*bedrock_client",
                      p.read_text(), re.MULTILINE)
     )
-    assert users == ["cli.py"]
+    assert users == ["bedrock_lambda.py", "cli.py"]
+    # The scoring lab's runtime is itself built only by the CLI.
+    lab_users = sorted(
+        p.name
+        for p in src.rglob("*.py")
+        if re.search(r"^\s*from \S*bedrock_lambda import", p.read_text(), re.MULTILINE)
+    )
+    assert lab_users == ["cli.py"]
     server = (src / "server.py").read_text()
     assert "Bedrock" not in server
 

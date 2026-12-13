@@ -121,3 +121,23 @@ jobs:
         run: terraform init -backend=false -input=false
       - name: Validate
         run: terraform validate
+
+  lab-serverless-terraform:
+    # The serverless Bedrock scoring lab's Terraform, checked the same
+    # way. Nothing is planned or applied: CI has no AWS account.
+    name: Serverless lab Terraform (fmt and validate)
+    runs-on: ubuntu-latest
+    defaults:
+      run:
+        working-directory: lab/aws-serverless/terraform
+    steps:
+      - uses: actions/checkout@v4
+      - uses: hashicorp/setup-terraform@v3
+        with:
+          terraform_wrapper: false
+      - name: Format
+        run: terraform fmt -check -recursive -diff
+      - name: Init (no backend, no credentials)
+        run: terraform init -backend=false -input=false
+      - name: Validate
+        run: terraform validate

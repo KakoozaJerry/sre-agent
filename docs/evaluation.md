@@ -174,6 +174,8 @@ GPT-OSS stopped at the 700-token limit in 50 of its 120 calls, so its score also
 
 Sanitized per-run scores, token counts, prices and stop reasons are in `evaluation/bedrock-2026-12-12/repeat-summary.json`; the per-step partial records are in `repeat-partials.jsonl` beside it. Raw model replies are not included.
 
+To rerun this benchmark behind a spending cap, the serverless lab in [lab/aws-serverless/](../lab/aws-serverless/README.md) runs the same scorer through one Lambda function with the same 700-token reply cap and a $10 Bedrock budget: `sre-agent check bedrock --lambda <function> ...`.
+
 Limits: five runs show some variance, not a stable ranking; the scenarios are synthetic and seeded; the fixed cause-label list is given to the model; sampling used defaults; and six of eight injection cases use the diagnosis backend. These scores do not prove production diagnosis.
 
 ## What is not scored yet — and why

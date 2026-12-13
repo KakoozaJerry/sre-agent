@@ -200,6 +200,8 @@ of Phases 0–12. It is not the place for new work items.
   token costs and limits are in `docs/evaluation.md`; sanitized
   per-run and partial records are in
   `evaluation/bedrock-2026-12-12/`. No model passed every gate.*
+  A serverless Lambda harness to rerun it from, with a $10 Bedrock
+  budget and kill switch, is in `lab/aws-serverless/` (not run yet).
 
 ### M5: Show the work
 
