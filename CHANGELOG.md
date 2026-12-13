@@ -16,6 +16,13 @@ the scored suites did not verify.
 
 ### Added
 
+- **An architecture diagram of the agent** (`docs/diagram/`, PNG,
+  SVG and draw.io): the seven layers an alert passes through
+  (inputs, the front door, diagnosis, model backends, safety and
+  approval, actions, outputs), the quality gates and where the
+  agent runs, with every part named as it is in the code.
+  `docs/architecture.md` is rewritten around it, replacing the
+  pre-build design that named modules which no longer exist.
 - **An Amazon Bedrock model client** (`bedrock_client.py`, ROADMAP
   M4.8): a `ModelClient` over the Bedrock Runtime Converse API,
   opt-in, using boto3's usual credential chain, with throttling

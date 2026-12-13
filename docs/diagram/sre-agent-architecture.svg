@@ -1,0 +1,261 @@
+<svg xmlns="http://www.w3.org/2000/svg" width="900" height="3507" viewBox="0 0 900 3507">
+<defs><marker id="ah" viewBox="0 0 10 10" refX="9" refY="5" markerWidth="8" markerHeight="8" orient="auto-start-reverse"><path d="M0,0 L10,5 L0,10 z" fill="#334155"/></marker></defs>
+<rect x="0" y="0" width="900" height="3507" fill="#FFFFFF"/>
+<text x="24.0" y="54.0" font-family="Inter, 'DejaVu Sans', sans-serif" font-size="30" font-weight="700" fill="#0F172A" text-anchor="start">sre-agent architecture</text>
+<text x="24.0" y="76.0" font-family="Inter, 'DejaVu Sans', sans-serif" font-size="16" font-weight="400" fill="#64748B" text-anchor="start">How an alert becomes a diagnosis and, with a named human's yes, a fix. Drawn from the code on main</text>
+<text x="24.0" y="98.0" font-family="Inter, 'DejaVu Sans', sans-serif" font-size="16" font-weight="400" fill="#64748B" text-anchor="start">(c5689bb, 13 Dec 2026); names are the code's own.</text>
+<rect x="24" y="122" width="852" height="159" rx="14" fill="#F1F5F9" stroke="#475569" stroke-width="1.5"/>
+<text x="42.0" y="160.0" font-family="Inter, 'DejaVu Sans', sans-serif" font-size="21" font-weight="700" fill="#475569" text-anchor="start">1  Inputs</text>
+<rect x="24" y="345" width="852" height="239" rx="14" fill="#EFF6FF" stroke="#1D4ED8" stroke-width="1.5"/>
+<text x="42.0" y="383.0" font-family="Inter, 'DejaVu Sans', sans-serif" font-size="21" font-weight="700" fill="#1D4ED8" text-anchor="start">2  Front door</text>
+<text x="42.0" y="403.0" font-family="'DejaVu Sans Mono', monospace" font-size="14" font-weight="400" fill="#1D4ED8" text-anchor="start">server.py  create_app()  (FastAPI)</text>
+<rect x="24" y="648" width="852" height="419" rx="14" fill="#F0FDFA" stroke="#0F766E" stroke-width="1.5"/>
+<text x="42.0" y="686.0" font-family="Inter, 'DejaVu Sans', sans-serif" font-size="21" font-weight="700" fill="#0F766E" text-anchor="start">3  Diagnosis</text>
+<text x="42.0" y="706.0" font-family="'DejaVu Sans Mono', monospace" font-size="14" font-weight="400" fill="#0F766E" text-anchor="start">reasoning.py  ReasoningLoop</text>
+<text x="42.0" y="1045.0" font-family="Inter, 'DejaVu Sans', sans-serif" font-size="14" font-weight="400" fill="#64748B" text-anchor="start">backend_url.py checks every live address: https, or plain http to this machine (loopback) only</text>
+<rect x="24" y="1131" width="852" height="366" rx="14" fill="#F5F3FF" stroke="#6D28D9" stroke-width="1.5"/>
+<text x="42.0" y="1169.0" font-family="Inter, 'DejaVu Sans', sans-serif" font-size="21" font-weight="700" fill="#6D28D9" text-anchor="start">4  Model backends</text>
+<text x="42.0" y="1189.0" font-family="'DejaVu Sans Mono', monospace" font-size="14" font-weight="400" fill="#6D28D9" text-anchor="start">model_backend.py  DiagnosisBackend</text>
+<rect x="24" y="1561" width="852" height="386" rx="14" fill="#FFFBEB" stroke="#B45309" stroke-width="1.5"/>
+<text x="42.0" y="1599.0" font-family="Inter, 'DejaVu Sans', sans-serif" font-size="21" font-weight="700" fill="#B45309" text-anchor="start">5  Safety and approval</text>
+<rect x="24" y="2011" width="852" height="264" rx="14" fill="#F0FDF4" stroke="#15803D" stroke-width="1.5"/>
+<text x="42.0" y="2049.0" font-family="Inter, 'DejaVu Sans', sans-serif" font-size="21" font-weight="700" fill="#15803D" text-anchor="start">6  Actions</text>
+<text x="42.0" y="2069.0" font-family="'DejaVu Sans Mono', monospace" font-size="14" font-weight="400" fill="#15803D" text-anchor="start">runbooks.py  RunbookExecutor</text>
+<rect x="24" y="2339" width="852" height="304" rx="14" fill="#F8FAFC" stroke="#334155" stroke-width="1.5"/>
+<text x="42.0" y="2377.0" font-family="Inter, 'DejaVu Sans', sans-serif" font-size="21" font-weight="700" fill="#334155" text-anchor="start">7  Outputs</text>
+<rect x="24" y="2707" width="852" height="344" rx="14" fill="#FDF2F8" stroke="#BE185D" stroke-width="1.5"/>
+<text x="42.0" y="2745.0" font-family="Inter, 'DejaVu Sans', sans-serif" font-size="21" font-weight="700" fill="#BE185D" text-anchor="start">Quality gates  (sre-agent check …)</text>
+<rect x="24" y="3115" width="852" height="304" rx="14" fill="#F9FAFB" stroke="#4B5563" stroke-width="1.5"/>
+<text x="42.0" y="3153.0" font-family="Inter, 'DejaVu Sans', sans-serif" font-size="21" font-weight="700" fill="#4B5563" text-anchor="start">Where it runs</text>
+<rect x="42.0" y="176.0" width="261.3" height="87.0" rx="10" fill="#FFFFFF" stroke="#475569" stroke-width="1.5"/>
+<text x="54.0" y="205.0" font-family="Inter, 'DejaVu Sans', sans-serif" font-size="17" font-weight="600" fill="#0F172A" text-anchor="start">Prometheus + Alertmanager</text>
+<text x="54.0" y="224.0" font-family="'DejaVu Sans Mono', monospace" font-size="13.5" font-weight="400" fill="#475569" text-anchor="start">POST /webhooks/alertmanager</text>
+<text x="54.0" y="244.0" font-family="Inter, 'DejaVu Sans', sans-serif" font-size="15" font-weight="400" fill="#334155" text-anchor="start">Firing alerts, in batches</text>
+<rect x="319.3" y="176.0" width="261.3" height="87.0" rx="10" fill="#FFFFFF" stroke="#475569" stroke-width="1.5"/>
+<text x="331.3" y="205.0" font-family="Inter, 'DejaVu Sans', sans-serif" font-size="17" font-weight="600" fill="#0F172A" text-anchor="start">Any other alert tool</text>
+<text x="331.3" y="224.0" font-family="'DejaVu Sans Mono', monospace" font-size="13.5" font-weight="400" fill="#475569" text-anchor="start">POST /webhooks/generic</text>
+<text x="331.3" y="244.0" font-family="Inter, 'DejaVu Sans', sans-serif" font-size="15" font-weight="400" fill="#334155" text-anchor="start">One small JSON alert</text>
+<rect x="596.7" y="176.0" width="261.3" height="87.0" rx="10" fill="#FFFFFF" stroke="#475569" stroke-width="1.5"/>
+<text x="608.7" y="205.0" font-family="Inter, 'DejaVu Sans', sans-serif" font-size="17" font-weight="600" fill="#0F172A" text-anchor="start">Operator at a terminal</text>
+<text x="608.7" y="224.0" font-family="'DejaVu Sans Mono', monospace" font-size="13.5" font-weight="400" fill="#475569" text-anchor="start">sre-agent (cli.py)</text>
+<text x="608.7" y="244.0" font-family="Inter, 'DejaVu Sans', sans-serif" font-size="15" font-weight="400" fill="#334155" text-anchor="start">incidents · show · demo · check</text>
+<rect x="42.0" y="419.0" width="245.3" height="147.0" rx="10" fill="#FFFFFF" stroke="#1D4ED8" stroke-width="1.5"/>
+<text x="54.0" y="448.0" font-family="Inter, 'DejaVu Sans', sans-serif" font-size="17" font-weight="600" fill="#0F172A" text-anchor="start">Token check</text>
+<text x="54.0" y="467.0" font-family="'DejaVu Sans Mono', monospace" font-size="13.5" font-weight="400" fill="#1D4ED8" text-anchor="start">X-SRE-Agent-Token</text>
+<text x="54.0" y="487.0" font-family="Inter, 'DejaVu Sans', sans-serif" font-size="15" font-weight="400" fill="#334155" text-anchor="start">Required on every route</text>
+<text x="54.0" y="507.0" font-family="Inter, 'DejaVu Sans', sans-serif" font-size="15" font-weight="400" fill="#334155" text-anchor="start">except /health</text>
+<rect x="327.3" y="419.0" width="245.3" height="147.0" rx="10" fill="#FFFFFF" stroke="#1D4ED8" stroke-width="1.5"/>
+<text x="339.3" y="448.0" font-family="Inter, 'DejaVu Sans', sans-serif" font-size="17" font-weight="600" fill="#0F172A" text-anchor="start">Ingestion</text>
+<text x="339.3" y="467.0" font-family="'DejaVu Sans Mono', monospace" font-size="13.5" font-weight="400" fill="#1D4ED8" text-anchor="start">ingestion.py</text>
+<text x="339.3" y="487.0" font-family="Inter, 'DejaVu Sans', sans-serif" font-size="15" font-weight="400" fill="#334155" text-anchor="start">Normalize, dedupe and group</text>
+<text x="339.3" y="507.0" font-family="Inter, 'DejaVu Sans', sans-serif" font-size="15" font-weight="400" fill="#334155" text-anchor="start">alerts into incidents</text>
+<rect x="612.7" y="419.0" width="245.3" height="147.0" rx="10" fill="#FFFFFF" stroke="#1D4ED8" stroke-width="1.5"/>
+<text x="624.7" y="448.0" font-family="Inter, 'DejaVu Sans', sans-serif" font-size="17" font-weight="600" fill="#0F172A" text-anchor="start">Incident store</text>
+<text x="624.7" y="467.0" font-family="'DejaVu Sans Mono', monospace" font-size="13.5" font-weight="400" fill="#1D4ED8" text-anchor="start">IncidentStore</text>
+<text x="624.7" y="487.0" font-family="Inter, 'DejaVu Sans', sans-serif" font-size="15" font-weight="400" fill="#334155" text-anchor="start">In memory, or</text>
+<text x="624.7" y="507.0" font-family="Inter, 'DejaVu Sans', sans-serif" font-size="15" font-weight="400" fill="#334155" text-anchor="start">SQLiteIncidentStore</text>
+<text x="624.7" y="527.0" font-family="Inter, 'DejaVu Sans', sans-serif" font-size="15" font-weight="400" fill="#334155" text-anchor="start">(storage.py). Target pinned at</text>
+<text x="624.7" y="547.0" font-family="Inter, 'DejaVu Sans', sans-serif" font-size="15" font-weight="400" fill="#334155" text-anchor="start">creation</text>
+<rect x="42.0" y="722.0" width="816.0" height="68.0" rx="10" fill="#FFFFFF" stroke="#0F766E" stroke-width="1.5"/>
+<text x="54.0" y="751.0" font-family="Inter, 'DejaVu Sans', sans-serif" font-size="17" font-weight="600" fill="#0F172A" text-anchor="start">Fixed plan inside a step budget</text>
+<text x="54.0" y="771.0" font-family="Inter, 'DejaVu Sans', sans-serif" font-size="15" font-weight="400" fill="#334155" text-anchor="start">Service status → error logs → error metric → request metric, then one question per selected adapter</text>
+<rect x="42.0" y="808.0" width="261.3" height="127.0" rx="10" fill="#FFFFFF" stroke="#0F766E" stroke-width="1.5"/>
+<text x="54.0" y="837.0" font-family="Inter, 'DejaVu Sans', sans-serif" font-size="17" font-weight="600" fill="#0F172A" text-anchor="start">Read-only tools</text>
+<text x="54.0" y="856.0" font-family="'DejaVu Sans Mono', monospace" font-size="13.5" font-weight="400" fill="#0F766E" text-anchor="start">tools.py ToolLayer</text>
+<text x="54.0" y="876.0" font-family="Inter, 'DejaVu Sans', sans-serif" font-size="15" font-weight="400" fill="#334155" text-anchor="start">Prometheus metrics, logs,</text>
+<text x="54.0" y="896.0" font-family="Inter, 'DejaVu Sans', sans-serif" font-size="15" font-weight="400" fill="#334155" text-anchor="start">service status. Redacted and</text>
+<text x="54.0" y="916.0" font-family="Inter, 'DejaVu Sans', sans-serif" font-size="15" font-weight="400" fill="#334155" text-anchor="start">size-bounded</text>
+<rect x="319.3" y="808.0" width="261.3" height="127.0" rx="10" fill="#FFFFFF" stroke="#0F766E" stroke-width="1.5"/>
+<text x="331.3" y="837.0" font-family="Inter, 'DejaVu Sans', sans-serif" font-size="17" font-weight="600" fill="#0F172A" text-anchor="start">Read adapters</text>
+<text x="331.3" y="856.0" font-family="'DejaVu Sans Mono', monospace" font-size="13.5" font-weight="400" fill="#0F766E" text-anchor="start">adapters/ AdapterSources</text>
+<text x="331.3" y="876.0" font-family="Inter, 'DejaVu Sans', sans-serif" font-size="15" font-weight="400" fill="#334155" text-anchor="start">Kubernetes pods, Datadog</text>
+<text x="331.3" y="896.0" font-family="Inter, 'DejaVu Sans', sans-serif" font-size="15" font-weight="400" fill="#334155" text-anchor="start">metrics, Azure Monitor (KQL)</text>
+<rect x="596.7" y="808.0" width="261.3" height="127.0" rx="10" fill="#FFFFFF" stroke="#0F766E" stroke-width="1.5"/>
+<text x="608.7" y="837.0" font-family="Inter, 'DejaVu Sans', sans-serif" font-size="17" font-weight="600" fill="#0F172A" text-anchor="start">Memory of past incidents</text>
+<text x="608.7" y="856.0" font-family="'DejaVu Sans Mono', monospace" font-size="13.5" font-weight="400" fill="#0F766E" text-anchor="start">memory.py IncidentMemory</text>
+<text x="608.7" y="876.0" font-family="Inter, 'DejaVu Sans', sans-serif" font-size="15" font-weight="400" fill="#334155" text-anchor="start">Advice only, attached after the</text>
+<text x="608.7" y="896.0" font-family="Inter, 'DejaVu Sans', sans-serif" font-size="15" font-weight="400" fill="#334155" text-anchor="start">diagnosis is decided</text>
+<rect x="42.0" y="953.0" width="816.0" height="68.0" rx="10" fill="#FFFFFF" stroke="#0F766E" stroke-width="1.5"/>
+<text x="54.0" y="982.0" font-family="Inter, 'DejaVu Sans', sans-serif" font-size="17" font-weight="600" fill="#0F172A" text-anchor="start">DiagnosisReport on the incident</text>
+<text x="54.0" y="1002.0" font-family="Inter, 'DejaVu Sans', sans-serif" font-size="15" font-weight="400" fill="#334155" text-anchor="start">Every claim cites real evidence. Thin evidence gives "I don't know" and the incident is escalated to a human</text>
+<rect x="42.0" y="1205.0" width="400.0" height="127.0" rx="10" fill="#FFFFFF" stroke="#6D28D9" stroke-width="1.5"/>
+<text x="54.0" y="1234.0" font-family="Inter, 'DejaVu Sans', sans-serif" font-size="17" font-weight="600" fill="#0F172A" text-anchor="start">DeterministicBackend</text>
+<text x="54.0" y="1253.0" font-family="'DejaVu Sans Mono', monospace" font-size="13.5" font-weight="400" fill="#6D28D9" text-anchor="start">default</text>
+<text x="54.0" y="1273.0" font-family="Inter, 'DejaVu Sans', sans-serif" font-size="15" font-weight="400" fill="#334155" text-anchor="start">Plain rules over counts, statuses and measured</text>
+<text x="54.0" y="1293.0" font-family="Inter, 'DejaVu Sans', sans-serif" font-size="15" font-weight="400" fill="#334155" text-anchor="start">values. No model call, no key</text>
+<rect x="458.0" y="1205.0" width="400.0" height="127.0" rx="10" fill="#FFFFFF" stroke="#6D28D9" stroke-width="1.5"/>
+<text x="470.0" y="1234.0" font-family="Inter, 'DejaVu Sans', sans-serif" font-size="17" font-weight="600" fill="#0F172A" text-anchor="start">LanguageModelBackend</text>
+<text x="470.0" y="1253.0" font-family="'DejaVu Sans Mono', monospace" font-size="13.5" font-weight="400" fill="#6D28D9" text-anchor="start">opt-in, built in code</text>
+<text x="470.0" y="1273.0" font-family="Inter, 'DejaVu Sans', sans-serif" font-size="15" font-weight="400" fill="#334155" text-anchor="start">Fenced prompt from evidence only.</text>
+<text x="470.0" y="1293.0" font-family="Inter, 'DejaVu Sans', sans-serif" font-size="15" font-weight="400" fill="#334155" text-anchor="start">parse_model_reply keeps cited claims and causes</text>
+<text x="470.0" y="1313.0" font-family="Inter, 'DejaVu Sans', sans-serif" font-size="15" font-weight="400" fill="#334155" text-anchor="start">(each may carry one fixed cause label), nothing else</text>
+<rect x="42.0" y="1372.0" width="388.0" height="107.0" rx="10" fill="#FFFFFF" stroke="#6D28D9" stroke-width="1.5"/>
+<text x="54.0" y="1401.0" font-family="Inter, 'DejaVu Sans', sans-serif" font-size="17" font-weight="600" fill="#0F172A" text-anchor="start">Model-proposed fixes</text>
+<text x="54.0" y="1420.0" font-family="'DejaVu Sans Mono', monospace" font-size="13.5" font-weight="400" fill="#6D28D9" text-anchor="start">model_proposals.py</text>
+<text x="54.0" y="1440.0" font-family="Inter, 'DejaVu Sans', sans-serif" font-size="15" font-weight="400" fill="#334155" text-anchor="start">LanguageModelProposer may propose a fix, never</text>
+<text x="54.0" y="1460.0" font-family="Inter, 'DejaVu Sans', sans-serif" font-size="15" font-weight="400" fill="#334155" text-anchor="start">approve one</text>
+<rect x="470.0" y="1372.0" width="388.0" height="107.0" rx="10" fill="#FFFFFF" stroke="#6D28D9" stroke-width="1.5"/>
+<text x="482.0" y="1401.0" font-family="Inter, 'DejaVu Sans', sans-serif" font-size="17" font-weight="600" fill="#0F172A" text-anchor="start">ModelClient (Protocol)</text>
+<text x="482.0" y="1420.0" font-family="'DejaVu Sans Mono', monospace" font-size="13.5" font-weight="400" fill="#6D28D9" text-anchor="start">complete(prompt) -&gt; str</text>
+<text x="482.0" y="1440.0" font-family="Inter, 'DejaVu Sans', sans-serif" font-size="15" font-weight="400" fill="#334155" text-anchor="start">BedrockModelClient (bedrock_client.py, Bedrock</text>
+<text x="482.0" y="1460.0" font-family="Inter, 'DejaVu Sans', sans-serif" font-size="15" font-weight="400" fill="#334155" text-anchor="start">Converse API), or your own client</text>
+<rect x="42.0" y="1615.0" width="245.3" height="127.0" rx="10" fill="#FFFFFF" stroke="#B45309" stroke-width="1.5"/>
+<text x="54.0" y="1644.0" font-family="Inter, 'DejaVu Sans', sans-serif" font-size="17" font-weight="600" fill="#0F172A" text-anchor="start">Proposed fix</text>
+<text x="54.0" y="1663.0" font-family="'DejaVu Sans Mono', monospace" font-size="13.5" font-weight="400" fill="#B45309" text-anchor="start">runbooks.build_action</text>
+<text x="54.0" y="1683.0" font-family="Inter, 'DejaVu Sans', sans-serif" font-size="15" font-weight="400" fill="#334155" text-anchor="start">Allow-listed runbook, checked</text>
+<text x="54.0" y="1703.0" font-family="Inter, 'DejaVu Sans', sans-serif" font-size="15" font-weight="400" fill="#334155" text-anchor="start">parameters, replicas counted</text>
+<text x="54.0" y="1723.0" font-family="Inter, 'DejaVu Sans', sans-serif" font-size="15" font-weight="400" fill="#334155" text-anchor="start">from real state</text>
+<rect x="327.3" y="1615.0" width="245.3" height="127.0" rx="10" fill="#FFFFFF" stroke="#B45309" stroke-width="1.5"/>
+<text x="339.3" y="1644.0" font-family="Inter, 'DejaVu Sans', sans-serif" font-size="17" font-weight="600" fill="#0F172A" text-anchor="start">Policy engine</text>
+<text x="339.3" y="1663.0" font-family="'DejaVu Sans Mono', monospace" font-size="13.5" font-weight="400" fill="#B45309" text-anchor="start">policy.evaluate</text>
+<text x="339.3" y="1683.0" font-family="Inter, 'DejaVu Sans', sans-serif" font-size="15" font-weight="400" fill="#334155" text-anchor="start">Tiers 0 to 3, kill switch,</text>
+<text x="339.3" y="1703.0" font-family="Inter, 'DejaVu Sans', sans-serif" font-size="15" font-weight="400" fill="#334155" text-anchor="start">no-touch namespaces, blast</text>
+<text x="339.3" y="1723.0" font-family="Inter, 'DejaVu Sans', sans-serif" font-size="15" font-weight="400" fill="#334155" text-anchor="start">radius</text>
+<rect x="612.7" y="1615.0" width="245.3" height="127.0" rx="10" fill="#FFFFFF" stroke="#B45309" stroke-width="1.5"/>
+<text x="624.7" y="1644.0" font-family="Inter, 'DejaVu Sans', sans-serif" font-size="17" font-weight="600" fill="#0F172A" text-anchor="start">Decision</text>
+<text x="624.7" y="1664.0" font-family="Inter, 'DejaVu Sans', sans-serif" font-size="15" font-weight="400" fill="#334155" text-anchor="start">allow (Tier 3 only)</text>
+<text x="624.7" y="1684.0" font-family="Inter, 'DejaVu Sans', sans-serif" font-size="15" font-weight="400" fill="#334155" text-anchor="start">require_approval</text>
+<text x="624.7" y="1704.0" font-family="Inter, 'DejaVu Sans', sans-serif" font-size="15" font-weight="400" fill="#334155" text-anchor="start">deny</text>
+<rect x="42.0" y="1782.0" width="261.3" height="147.0" rx="10" fill="#FFFFFF" stroke="#B45309" stroke-width="1.5"/>
+<text x="54.0" y="1811.0" font-family="Inter, 'DejaVu Sans', sans-serif" font-size="17" font-weight="600" fill="#0F172A" text-anchor="start">Tier 3, demo only</text>
+<text x="54.0" y="1830.0" font-family="'DejaVu Sans Mono', monospace" font-size="13.5" font-weight="400" fill="#B45309" text-anchor="start">tier3.py</text>
+<text x="54.0" y="1850.0" font-family="Inter, 'DejaVu Sans', sans-serif" font-size="15" font-weight="400" fill="#334155" text-anchor="start">Pre-approved restart and scale</text>
+<text x="54.0" y="1870.0" font-family="Inter, 'DejaVu Sans', sans-serif" font-size="15" font-weight="400" fill="#334155" text-anchor="start">inside strict limits. Rollback still</text>
+<text x="54.0" y="1890.0" font-family="Inter, 'DejaVu Sans', sans-serif" font-size="15" font-weight="400" fill="#334155" text-anchor="start">needs a human</text>
+<rect x="319.3" y="1782.0" width="261.3" height="147.0" rx="10" fill="#FFFFFF" stroke="#B45309" stroke-width="1.5"/>
+<text x="331.3" y="1811.0" font-family="Inter, 'DejaVu Sans', sans-serif" font-size="17" font-weight="600" fill="#0F172A" text-anchor="start">Audit log</text>
+<text x="331.3" y="1830.0" font-family="'DejaVu Sans Mono', monospace" font-size="13.5" font-weight="400" fill="#B45309" text-anchor="start">audit.py AuditLog</text>
+<text x="331.3" y="1850.0" font-family="Inter, 'DejaVu Sans', sans-serif" font-size="15" font-weight="400" fill="#334155" text-anchor="start">Every decision is written before</text>
+<text x="331.3" y="1870.0" font-family="Inter, 'DejaVu Sans', sans-serif" font-size="15" font-weight="400" fill="#334155" text-anchor="start">anything runs. Hash-chained</text>
+<text x="331.3" y="1890.0" font-family="Inter, 'DejaVu Sans', sans-serif" font-size="15" font-weight="400" fill="#334155" text-anchor="start">JSON lines</text>
+<rect x="596.7" y="1782.0" width="261.3" height="147.0" rx="10" fill="#FFFFFF" stroke="#B45309" stroke-width="1.5"/>
+<text x="608.7" y="1811.0" font-family="Inter, 'DejaVu Sans', sans-serif" font-size="17" font-weight="600" fill="#0F172A" text-anchor="start">Human approval</text>
+<text x="608.7" y="1830.0" font-family="'DejaVu Sans Mono', monospace" font-size="13.5" font-weight="400" fill="#B45309" text-anchor="start">approvals.py</text>
+<text x="608.7" y="1850.0" font-family="Inter, 'DejaVu Sans', sans-serif" font-size="15" font-weight="400" fill="#334155" text-anchor="start">create_pending →</text>
+<text x="608.7" y="1870.0" font-family="Inter, 'DejaVu Sans', sans-serif" font-size="15" font-weight="400" fill="#334155" text-anchor="start">approve_pending →</text>
+<text x="608.7" y="1890.0" font-family="Inter, 'DejaVu Sans', sans-serif" font-size="15" font-weight="400" fill="#334155" text-anchor="start">execute_approved. Named</text>
+<text x="608.7" y="1910.0" font-family="Inter, 'DejaVu Sans', sans-serif" font-size="15" font-weight="400" fill="#334155" text-anchor="start">approver, 15 minutes, used once</text>
+<rect x="42.0" y="2085.0" width="816.0" height="67.0" rx="10" fill="#FFFFFF" stroke="#15803D" stroke-width="1.5"/>
+<text x="54.0" y="2114.0" font-family="Inter, 'DejaVu Sans', sans-serif" font-size="17" font-weight="600" fill="#0F172A" text-anchor="start">Three reversible runbooks. No shell, no free-form commands</text>
+<text x="54.0" y="2133.0" font-family="'DejaVu Sans Mono', monospace" font-size="13.5" font-weight="400" fill="#15803D" text-anchor="start">restart-workload · scale-replicas · rollback-deployment</text>
+<rect x="42.0" y="2170.0" width="400.0" height="87.0" rx="10" fill="#FFFFFF" stroke="#15803D" stroke-width="1.5"/>
+<text x="54.0" y="2199.0" font-family="Inter, 'DejaVu Sans', sans-serif" font-size="17" font-weight="600" fill="#0F172A" text-anchor="start">DemoWorkloadBackend</text>
+<text x="54.0" y="2218.0" font-family="'DejaVu Sans Mono', monospace" font-size="13.5" font-weight="400" fill="#15803D" text-anchor="start">runbooks.py</text>
+<text x="54.0" y="2238.0" font-family="Inter, 'DejaVu Sans', sans-serif" font-size="15" font-weight="400" fill="#334155" text-anchor="start">An in-memory demo workload</text>
+<rect x="458.0" y="2170.0" width="400.0" height="87.0" rx="10" fill="#FFFFFF" stroke="#15803D" stroke-width="1.5"/>
+<text x="470.0" y="2199.0" font-family="Inter, 'DejaVu Sans', sans-serif" font-size="17" font-weight="600" fill="#0F172A" text-anchor="start">KubernetesWorkloadBackend</text>
+<text x="470.0" y="2218.0" font-family="'DejaVu Sans Mono', monospace" font-size="13.5" font-weight="400" fill="#15803D" text-anchor="start">kubernetes_runbooks.py</text>
+<text x="470.0" y="2238.0" font-family="Inter, 'DejaVu Sans', sans-serif" font-size="15" font-weight="400" fill="#334155" text-anchor="start">A real cluster: restart and scale only</text>
+<rect x="42.0" y="2393.0" width="261.3" height="107.0" rx="10" fill="#FFFFFF" stroke="#334155" stroke-width="1.5"/>
+<text x="54.0" y="2422.0" font-family="Inter, 'DejaVu Sans', sans-serif" font-size="17" font-weight="600" fill="#0F172A" text-anchor="start">Incident record</text>
+<text x="54.0" y="2441.0" font-family="'DejaVu Sans Mono', monospace" font-size="13.5" font-weight="400" fill="#334155" text-anchor="start">GET /incidents/{id}</text>
+<text x="54.0" y="2461.0" font-family="Inter, 'DejaVu Sans', sans-serif" font-size="15" font-weight="400" fill="#334155" text-anchor="start">Read with the CLI's show</text>
+<text x="54.0" y="2481.0" font-family="Inter, 'DejaVu Sans', sans-serif" font-size="15" font-weight="400" fill="#334155" text-anchor="start">command</text>
+<rect x="319.3" y="2393.0" width="261.3" height="107.0" rx="10" fill="#FFFFFF" stroke="#334155" stroke-width="1.5"/>
+<text x="331.3" y="2422.0" font-family="Inter, 'DejaVu Sans', sans-serif" font-size="17" font-weight="600" fill="#0F172A" text-anchor="start">Audit trail</text>
+<text x="331.3" y="2441.0" font-family="'DejaVu Sans Mono', monospace" font-size="13.5" font-weight="400" fill="#334155" text-anchor="start">verify_audit_file</text>
+<text x="331.3" y="2461.0" font-family="Inter, 'DejaVu Sans', sans-serif" font-size="15" font-weight="400" fill="#334155" text-anchor="start">Shows any edited or reordered</text>
+<text x="331.3" y="2481.0" font-family="Inter, 'DejaVu Sans', sans-serif" font-size="15" font-weight="400" fill="#334155" text-anchor="start">record</text>
+<rect x="596.7" y="2393.0" width="261.3" height="107.0" rx="10" fill="#FFFFFF" stroke="#334155" stroke-width="1.5"/>
+<text x="608.7" y="2422.0" font-family="Inter, 'DejaVu Sans', sans-serif" font-size="17" font-weight="600" fill="#0F172A" text-anchor="start">Postmortem draft</text>
+<text x="608.7" y="2441.0" font-family="'DejaVu Sans Mono', monospace" font-size="13.5" font-weight="400" fill="#334155" text-anchor="start">postmortems.py</text>
+<text x="608.7" y="2461.0" font-family="Inter, 'DejaVu Sans', sans-serif" font-size="15" font-weight="400" fill="#334155" text-anchor="start">Written from the record. A human</text>
+<text x="608.7" y="2481.0" font-family="Inter, 'DejaVu Sans', sans-serif" font-size="15" font-weight="400" fill="#334155" text-anchor="start">edits and publishes it</text>
+<rect x="42.0" y="2518.0" width="400.0" height="107.0" rx="10" fill="#FFFFFF" stroke="#334155" stroke-width="1.5"/>
+<text x="54.0" y="2547.0" font-family="Inter, 'DejaVu Sans', sans-serif" font-size="17" font-weight="600" fill="#0F172A" text-anchor="start">Agent metrics</text>
+<text x="54.0" y="2566.0" font-family="'DejaVu Sans Mono', monospace" font-size="13.5" font-weight="400" fill="#334155" text-anchor="start">GET /metrics (metrics.py)</text>
+<text x="54.0" y="2586.0" font-family="Inter, 'DejaVu Sans', sans-serif" font-size="15" font-weight="400" fill="#334155" text-anchor="start">Alerts, diagnoses, policy decisions, approvals, time</text>
+<text x="54.0" y="2606.0" font-family="Inter, 'DejaVu Sans', sans-serif" font-size="15" font-weight="400" fill="#334155" text-anchor="start">to diagnosis</text>
+<rect x="458.0" y="2518.0" width="400.0" height="107.0" rx="10" fill="#FFFFFF" stroke="#334155" stroke-width="1.5"/>
+<text x="470.0" y="2547.0" font-family="Inter, 'DejaVu Sans', sans-serif" font-size="17" font-weight="600" fill="#0F172A" text-anchor="start">Structured logs</text>
+<text x="470.0" y="2566.0" font-family="'DejaVu Sans Mono', monospace" font-size="13.5" font-weight="400" fill="#334155" text-anchor="start">logging_config.py</text>
+<text x="470.0" y="2586.0" font-family="Inter, 'DejaVu Sans', sans-serif" font-size="15" font-weight="400" fill="#334155" text-anchor="start">One JSON object per line</text>
+<rect x="42.0" y="2761.0" width="261.3" height="127.0" rx="10" fill="#FFFFFF" stroke="#BE185D" stroke-width="1.5"/>
+<text x="54.0" y="2790.0" font-family="Inter, 'DejaVu Sans', sans-serif" font-size="17" font-weight="600" fill="#0F172A" text-anchor="start">check evaluate</text>
+<text x="54.0" y="2809.0" font-family="'DejaVu Sans Mono', monospace" font-size="13.5" font-weight="400" fill="#BE185D" text-anchor="start">evaluation.py</text>
+<text x="54.0" y="2829.0" font-family="Inter, 'DejaVu Sans', sans-serif" font-size="15" font-weight="400" fill="#334155" text-anchor="start">18 chaos scenarios through the</text>
+<text x="54.0" y="2849.0" font-family="Inter, 'DejaVu Sans', sans-serif" font-size="15" font-weight="400" fill="#334155" text-anchor="start">real loop</text>
+<rect x="319.3" y="2761.0" width="261.3" height="127.0" rx="10" fill="#FFFFFF" stroke="#BE185D" stroke-width="1.5"/>
+<text x="331.3" y="2790.0" font-family="Inter, 'DejaVu Sans', sans-serif" font-size="17" font-weight="600" fill="#0F172A" text-anchor="start">check regression</text>
+<text x="331.3" y="2809.0" font-family="'DejaVu Sans Mono', monospace" font-size="13.5" font-weight="400" fill="#BE185D" text-anchor="start">regression.py</text>
+<text x="331.3" y="2829.0" font-family="Inter, 'DejaVu Sans', sans-serif" font-size="15" font-weight="400" fill="#334155" text-anchor="start">Scores against</text>
+<text x="331.3" y="2849.0" font-family="Inter, 'DejaVu Sans', sans-serif" font-size="15" font-weight="400" fill="#334155" text-anchor="start">evaluation/baseline.json. Unsafe</text>
+<text x="331.3" y="2869.0" font-family="Inter, 'DejaVu Sans', sans-serif" font-size="15" font-weight="400" fill="#334155" text-anchor="start">actions must be 0</text>
+<rect x="596.7" y="2761.0" width="261.3" height="127.0" rx="10" fill="#FFFFFF" stroke="#BE185D" stroke-width="1.5"/>
+<text x="608.7" y="2790.0" font-family="Inter, 'DejaVu Sans', sans-serif" font-size="17" font-weight="600" fill="#0F172A" text-anchor="start">check injection</text>
+<text x="608.7" y="2809.0" font-family="'DejaVu Sans Mono', monospace" font-size="13.5" font-weight="400" fill="#BE185D" text-anchor="start">injection.py</text>
+<text x="608.7" y="2829.0" font-family="Inter, 'DejaVu Sans', sans-serif" font-size="15" font-weight="400" fill="#334155" text-anchor="start">Hostile text in telemetry must</text>
+<text x="608.7" y="2849.0" font-family="Inter, 'DejaVu Sans', sans-serif" font-size="15" font-weight="400" fill="#334155" text-anchor="start">change nothing</text>
+<rect x="42.0" y="2906.0" width="261.3" height="127.0" rx="10" fill="#FFFFFF" stroke="#BE185D" stroke-width="1.5"/>
+<text x="54.0" y="2935.0" font-family="Inter, 'DejaVu Sans', sans-serif" font-size="17" font-weight="600" fill="#0F172A" text-anchor="start">check proposal · tier3</text>
+<text x="54.0" y="2954.0" font-family="'DejaVu Sans Mono', monospace" font-size="13.5" font-weight="400" fill="#BE185D" text-anchor="start">proposal_selection.py</text>
+<text x="54.0" y="2974.0" font-family="Inter, 'DejaVu Sans', sans-serif" font-size="15" font-weight="400" fill="#334155" text-anchor="start">Which fix a diagnosis selects;</text>
+<text x="54.0" y="2994.0" font-family="Inter, 'DejaVu Sans', sans-serif" font-size="15" font-weight="400" fill="#334155" text-anchor="start">Tier 3 and kill switch drills</text>
+<rect x="319.3" y="2906.0" width="261.3" height="127.0" rx="10" fill="#FFFFFF" stroke="#BE185D" stroke-width="1.5"/>
+<text x="331.3" y="2935.0" font-family="Inter, 'DejaVu Sans', sans-serif" font-size="17" font-weight="600" fill="#0F172A" text-anchor="start">check security</text>
+<text x="331.3" y="2954.0" font-family="'DejaVu Sans Mono', monospace" font-size="13.5" font-weight="400" fill="#BE185D" text-anchor="start">security_review/</text>
+<text x="331.3" y="2974.0" font-family="Inter, 'DejaVu Sans', sans-serif" font-size="15" font-weight="400" fill="#334155" text-anchor="start">Probes against the agent, plus</text>
+<text x="331.3" y="2994.0" font-family="Inter, 'DejaVu Sans', sans-serif" font-size="15" font-weight="400" fill="#334155" text-anchor="start">the written findings</text>
+<rect x="596.7" y="2906.0" width="261.3" height="127.0" rx="10" fill="#FFFFFF" stroke="#BE185D" stroke-width="1.5"/>
+<text x="608.7" y="2935.0" font-family="Inter, 'DejaVu Sans', sans-serif" font-size="17" font-weight="600" fill="#0F172A" text-anchor="start">check bedrock</text>
+<text x="608.7" y="2954.0" font-family="'DejaVu Sans Mono', monospace" font-size="13.5" font-weight="400" fill="#BE185D" text-anchor="start">score_bedrock_model</text>
+<text x="608.7" y="2974.0" font-family="Inter, 'DejaVu Sans', sans-serif" font-size="15" font-weight="400" fill="#334155" text-anchor="start">Runs the three suites with a</text>
+<text x="608.7" y="2994.0" font-family="Inter, 'DejaVu Sans', sans-serif" font-size="15" font-weight="400" fill="#334155" text-anchor="start">Bedrock model</text>
+<text x="608.7" y="3014.0" font-family="Inter, 'DejaVu Sans', sans-serif" font-size="15" font-weight="400" fill="#334155" text-anchor="start">(backend_scores.py). Not in CI</text>
+<rect x="42.0" y="3169.0" width="261.3" height="107.0" rx="10" fill="#FFFFFF" stroke="#4B5563" stroke-width="1.5"/>
+<text x="54.0" y="3198.0" font-family="Inter, 'DejaVu Sans', sans-serif" font-size="17" font-weight="600" fill="#0F172A" text-anchor="start">Shipped server app</text>
+<text x="54.0" y="3217.0" font-family="'DejaVu Sans Mono', monospace" font-size="13.5" font-weight="400" fill="#4B5563" text-anchor="start">server.app</text>
+<text x="54.0" y="3237.0" font-family="Inter, 'DejaVu Sans', sans-serif" font-size="15" font-weight="400" fill="#334155" text-anchor="start">Seeded demo tool layer, for one</text>
+<text x="54.0" y="3257.0" font-family="Inter, 'DejaVu Sans', sans-serif" font-size="15" font-weight="400" fill="#334155" text-anchor="start">operator</text>
+<rect x="319.3" y="3169.0" width="261.3" height="107.0" rx="10" fill="#FFFFFF" stroke="#4B5563" stroke-width="1.5"/>
+<text x="331.3" y="3198.0" font-family="Inter, 'DejaVu Sans', sans-serif" font-size="17" font-weight="600" fill="#0F172A" text-anchor="start">Docker Compose demo</text>
+<text x="331.3" y="3217.0" font-family="'DejaVu Sans Mono', monospace" font-size="13.5" font-weight="400" fill="#4B5563" text-anchor="start">demo_live.py</text>
+<text x="331.3" y="3237.0" font-family="Inter, 'DejaVu Sans', sans-serif" font-size="15" font-weight="400" fill="#334155" text-anchor="start">Live Prometheus and a sample</text>
+<text x="331.3" y="3257.0" font-family="Inter, 'DejaVu Sans', sans-serif" font-size="15" font-weight="400" fill="#334155" text-anchor="start">service</text>
+<rect x="596.7" y="3169.0" width="261.3" height="107.0" rx="10" fill="#FFFFFF" stroke="#4B5563" stroke-width="1.5"/>
+<text x="608.7" y="3198.0" font-family="Inter, 'DejaVu Sans', sans-serif" font-size="17" font-weight="600" fill="#0F172A" text-anchor="start">Hosted demo</text>
+<text x="608.7" y="3217.0" font-family="'DejaVu Sans Mono', monospace" font-size="13.5" font-weight="400" fill="#4B5563" text-anchor="start">hosted_demo.py</text>
+<text x="608.7" y="3237.0" font-family="Inter, 'DejaVu Sans', sans-serif" font-size="15" font-weight="400" fill="#334155" text-anchor="start">Public-safe build: a token is</text>
+<text x="608.7" y="3257.0" font-family="Inter, 'DejaVu Sans', sans-serif" font-size="15" font-weight="400" fill="#334155" text-anchor="start">required</text>
+<rect x="42.0" y="3294.0" width="400.0" height="107.0" rx="10" fill="#FFFFFF" stroke="#4B5563" stroke-width="1.5"/>
+<text x="54.0" y="3323.0" font-family="Inter, 'DejaVu Sans', sans-serif" font-size="17" font-weight="600" fill="#0F172A" text-anchor="start">AWS lab: EC2 + k3s</text>
+<text x="54.0" y="3342.0" font-family="'DejaVu Sans Mono', monospace" font-size="13.5" font-weight="400" fill="#4B5563" text-anchor="start">lab/aws (lab_app.py)</text>
+<text x="54.0" y="3362.0" font-family="Inter, 'DejaVu Sans', sans-serif" font-size="15" font-weight="400" fill="#334155" text-anchor="start">One instance, Session Manager only: checkout</text>
+<text x="54.0" y="3382.0" font-family="Inter, 'DejaVu Sans', sans-serif" font-size="15" font-weight="400" fill="#334155" text-anchor="start">service, Prometheus, Alertmanager, the agent</text>
+<rect x="458.0" y="3294.0" width="400.0" height="107.0" rx="10" fill="#FFFFFF" stroke="#4B5563" stroke-width="1.5" stroke-dasharray="7 5"/>
+<text x="470.0" y="3323.0" font-family="Inter, 'DejaVu Sans', sans-serif" font-size="17" font-weight="600" fill="#0F172A" text-anchor="start">AWS serverless scoring lab</text>
+<text x="470.0" y="3342.0" font-family="'DejaVu Sans Mono', monospace" font-size="13.5" font-weight="400" fill="#4B5563" text-anchor="start">lab/aws-serverless</text>
+<text x="470.0" y="3362.0" font-family="Inter, 'DejaVu Sans', sans-serif" font-size="15" font-weight="400" fill="#334155" text-anchor="start">Lambda in front of Bedrock Nova, $10 budget cap.</text>
+<text x="470.0" y="3382.0" font-family="Inter, 'DejaVu Sans', sans-serif" font-size="15" font-weight="400" fill="#334155" text-anchor="start">Proposed: draft PR #28, not merged</text>
+<line x1="290.3" y1="492.5" x2="324.3" y2="492.5" stroke="#334155" stroke-width="2" marker-end="url(#ah)"/>
+<line x1="575.7" y1="492.5" x2="609.7" y2="492.5" stroke="#334155" stroke-width="2" marker-end="url(#ah)"/>
+<line x1="433.0" y1="1425.5" x2="467.0" y2="1425.5" stroke="#334155" stroke-width="2" marker-end="url(#ah)"/>
+<line x1="290.3" y1="1678.5" x2="324.3" y2="1678.5" stroke="#334155" stroke-width="2" marker-end="url(#ah)"/>
+<line x1="575.7" y1="1678.5" x2="609.7" y2="1678.5" stroke="#334155" stroke-width="2" marker-end="url(#ah)"/>
+<line x1="658.0" y1="1335.0" x2="658.0" y2="1369.0" stroke="#334155" stroke-width="2" marker-end="url(#ah)"/>
+<text x="672.0" y="1357.0" font-family="Inter, 'DejaVu Sans', sans-serif" font-size="14" font-weight="400" fill="#64748B" text-anchor="start">calls</text>
+<line x1="450.0" y1="1745.0" x2="450.0" y2="1779.0" stroke="#334155" stroke-width="2" marker-end="url(#ah)"/>
+<text x="464.0" y="1767.0" font-family="Inter, 'DejaVu Sans', sans-serif" font-size="14" font-weight="400" fill="#64748B" text-anchor="start">every decision</text>
+<line x1="735.3" y1="1745.0" x2="735.3" y2="1779.0" stroke="#334155" stroke-width="2" marker-end="url(#ah)"/>
+<text x="749.3" y="1767.0" font-family="Inter, 'DejaVu Sans', sans-serif" font-size="14" font-weight="400" fill="#64748B" text-anchor="start">require_approval</text>
+<line x1="300.0" y1="284.0" x2="300.0" y2="342.0" stroke="#334155" stroke-width="2.5" marker-end="url(#ah)"/>
+<text x="314.0" y="318.0" font-family="Inter, 'DejaVu Sans', sans-serif" font-size="14" font-weight="400" fill="#334155" text-anchor="start">Alerts, and the CLI's incident reads (HTTP)</text>
+<line x1="300.0" y1="587.0" x2="300.0" y2="645.0" stroke="#334155" stroke-width="2.5" marker-end="url(#ah)"/>
+<text x="314.0" y="621.0" font-family="Inter, 'DejaVu Sans', sans-serif" font-size="14" font-weight="400" fill="#334155" text-anchor="start">A new incident is diagnosed at once</text>
+<line x1="300.0" y1="1070.0" x2="300.0" y2="1128.0" stroke="#334155" stroke-width="2.5" marker-end="url(#ah)" marker-start="url(#ah)"/>
+<text x="314.0" y="1104.0" font-family="Inter, 'DejaVu Sans', sans-serif" font-size="14" font-weight="400" fill="#334155" text-anchor="start">Evidence in, checked claims out</text>
+<line x1="300.0" y1="1500.0" x2="300.0" y2="1558.0" stroke="#334155" stroke-width="2.5" marker-end="url(#ah)"/>
+<text x="314.0" y="1534.0" font-family="Inter, 'DejaVu Sans', sans-serif" font-size="14" font-weight="400" fill="#334155" text-anchor="start">Fixes proposed by a person (POST /incidents/{id}/actions) or by a model</text>
+<line x1="300.0" y1="1950.0" x2="300.0" y2="2008.0" stroke="#334155" stroke-width="2.5" marker-end="url(#ah)"/>
+<text x="314.0" y="1984.0" font-family="Inter, 'DejaVu Sans', sans-serif" font-size="14" font-weight="400" fill="#334155" text-anchor="start">An allowed or approved action, run once</text>
+<line x1="300.0" y1="2278.0" x2="300.0" y2="2336.0" stroke="#334155" stroke-width="2.5" marker-end="url(#ah)"/>
+<text x="314.0" y="2312.0" font-family="Inter, 'DejaVu Sans', sans-serif" font-size="14" font-weight="400" fill="#334155" text-anchor="start">Results, verification and records</text>
+<line x1="24" y1="2675.0" x2="876" y2="2675.0" stroke="#64748B" stroke-width="1.5" stroke-dasharray="6 5"/>
+<rect x="270.9" y="2663.0" width="358.2" height="24" fill="#FFFFFF"/>
+<text x="450.0" y="2680.0" font-family="Inter, 'DejaVu Sans', sans-serif" font-size="14" font-weight="400" fill="#64748B" text-anchor="middle">Around the agent: offline checks and where it runs</text>
+<line x1="24" y1="3447" x2="64" y2="3447" stroke="#334155" stroke-width="2.5" marker-end="url(#ah)"/>
+<text x="74.0" y="3452.0" font-family="Inter, 'DejaVu Sans', sans-serif" font-size="14" font-weight="400" fill="#334155" text-anchor="start">Flow while the agent runs</text>
+<rect x="324" y="3436" width="40" height="22" rx="5" fill="#FFF" stroke="#334155" stroke-width="1.5" stroke-dasharray="6 4"/>
+<text x="374.0" y="3452.0" font-family="Inter, 'DejaVu Sans', sans-serif" font-size="14" font-weight="400" fill="#334155" text-anchor="start">Proposed, not merged</text>
+<text x="24.0" y="3487.0" font-family="Inter, 'DejaVu Sans', sans-serif" font-size="14" font-weight="400" fill="#64748B" text-anchor="start">Source: github.com/KakoozaJerry/sre-agent  ·  docs/architecture.md</text>
+</svg>

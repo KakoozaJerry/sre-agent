@@ -113,7 +113,7 @@ for later work. Current numbers live in
 - [lab/aws/README.md](lab/aws/README.md) — an AWS test lab for your own account: one small EC2 instance with k3s, Prometheus and the agent, five faults to inject, the cost (about $0.03 an hour running) and the teardown, with an [architecture diagram](lab/aws/diagram/sre-agent-aws-lab-architecture.png).
 - [docs/hosted-demo.md](docs/hosted-demo.md) — the public-safe hosted demo mode (Phase 10): a token is required with no fallback, seeded demo data only, the Tier 3 demo grant is the only action that can run, and the ingestion caps stay on. It also carries the deployment package: Render on the free plan ($0, named before anything is paid for), the `render.yaml` Blueprint and `Dockerfile.hosted`, deployed on Render's free plan at https://sre-agent-demo.onrender.com.
 - [docs/how-it-works.md](docs/how-it-works.md) — the whole system explained simply.
-- [docs/architecture.md](docs/architecture.md) — the technical design.
+- [docs/architecture.md](docs/architecture.md) — the technical design: an [architecture diagram](docs/diagram/sre-agent-architecture.png) of every part, from an alert through diagnosis, the model backends and approval to a fix, with a short guide to each.
 - [docs/safety-model.md](docs/safety-model.md) — how the agent is kept safe: tiers of autonomy, guardrails, threat model.
 - [docs/case-study.md](docs/case-study.md) — the two-page case study: the problem, the safety model, the review loop and the measured scores.
 - [docs/resume-bullets.md](docs/resume-bullets.md) — resume and interview bullets, each tied to the command that measures it.

@@ -4,6 +4,11 @@ What has been built, what changed, and what is next. Newest first. Kept delibera
 
 > **Folded on 12 December 2026.** About 515 hourly verification and bookkeeping entries (no code change in them) are folded below to one line per day, because this file had grown past 1.2 MB. Every original entry is kept in the git history: [docs/progress.md at 8a82e3c](https://github.com/KakoozaJerry/sre-agent/blob/8a82e3c6cf048d13551eff0d1b3808c312087fcf/docs/progress.md). New work is tracked in [ROADMAP.md](../ROADMAP.md), and each pull request body is its own record.
 
+## 13 December 2026 — an architecture diagram of the agent
+
+- `docs/diagram/` holds a diagram of how the agent is built, drawn from the code on `main`: inputs, the front door, diagnosis, model backends, safety and approval, actions and outputs, then the quality gates and where it runs. The serverless scoring lab is drawn dashed, because draft PR #28 has not merged. It comes as a PNG, an SVG and a draw.io file.
+- `docs/architecture.md` is rewritten around it, with a short table per layer. The old page was the design written before the code and named an `agent.py` that never shipped. No code changed. Nothing was merged.
+
 ## 12 December 2026 — a Bedrock model client (roadmap M4.8)
 
 - The repository now ships one real model client: `bedrock_client.py` calls a model on Amazon Bedrock through the Converse API. It is off unless you ask for it, uses your own AWS credentials the usual boto3 way, and keeps no key.
