@@ -194,7 +194,12 @@ of Phases 0–12. It is not the place for new work items.
   results: the same scenario suite per model, repeated runs, the
   partial-results file kept, and each model's score next to its
   measured token cost, so anyone can rerun the benchmark and check
-  the numbers.
+  the numbers. *Partly done 12 December 2026: one run each of Nova
+  Lite (18/18, 8/8, 0 unsafe) and Nova 2 Lite (15/18, 6/8, 0
+  unsafe), scores and token costs in `docs/evaluation.md`, partials
+  in `evaluation/bedrock-2026-12-12/`. Unchecked: repeated runs
+  still owed, and the run used a test-lab harness, not
+  `bedrock_client.py`.*
 
 ### M5: Show the work
 

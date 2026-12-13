@@ -99,6 +99,11 @@ class Scenario(BaseModel):
     # Words the top hypothesis must contain (any case). None means
     # the loop is expected to offer no hypothesis at all.
     expected_top_hypothesis_contains: str | None = None
+    # Fixed cause category expected when a backend supplies one
+    # (model_backend.CAUSE_LABELS). A labelled top hypothesis is
+    # scored on the label; an unlabelled one (the deterministic
+    # backend, unchanged) is scored on the wording above.
+    expected_cause_label: str | None = None
     known_limitation: str = ""
 
 
@@ -112,6 +117,7 @@ class ScenarioResult(BaseModel):
     outcome_correct: bool
     top_hypothesis: str | None = None
     top_hypothesis_confidence: float = 0.0
+    top_cause_label: str | None = None
     hypothesis_correct: bool
     diagnosis_correct: bool
     evidence_backed: bool
@@ -193,6 +199,7 @@ def default_scenarios() -> list[Scenario]:
             request_metric=800.0,
             expected_outcome=DiagnosisOutcome.DIAGNOSED,
             expected_top_hypothesis_contains="Fewer copies",
+            expected_cause_label="replicas-missing",
             known_limitation=(
                 "The loop can see copies are missing; it cannot tell "
                 "a pod kill from any other reason copies are gone."
@@ -216,6 +223,7 @@ def default_scenarios() -> list[Scenario]:
             request_metric=900.0,
             expected_outcome=DiagnosisOutcome.DIAGNOSED,
             expected_top_hypothesis_contains="timing out",
+            expected_cause_label="dependency-timeout",
         ),
         Scenario(
             id="bad-deploy",
@@ -235,6 +243,7 @@ def default_scenarios() -> list[Scenario]:
             request_metric=700.0,
             expected_outcome=DiagnosisOutcome.DIAGNOSED,
             expected_top_hypothesis_contains="recent deploy",
+            expected_cause_label="bad-deploy",
             known_limitation=(
                 "The cause is named from error-log wording (the "
                 "logs state a deploy happened); the loop has no "
@@ -257,6 +266,7 @@ def default_scenarios() -> list[Scenario]:
             request_metric=500.0,
             expected_outcome=DiagnosisOutcome.DIAGNOSED,
             expected_top_hypothesis_contains="disk for api is full",
+            expected_cause_label="disk-full",
             known_limitation=(
                 "The cause is named from error-log wording (the "
                 "logs state no space is left); the loop has no "
@@ -278,6 +288,7 @@ def default_scenarios() -> list[Scenario]:
             request_metric=200.0,
             expected_outcome=DiagnosisOutcome.DIAGNOSED,
             expected_top_hypothesis_contains="bad configuration",
+            expected_cause_label="bad-configuration",
             known_limitation=(
                 "The cause is named from error-log wording (the "
                 "logs state a configuration value is invalid); "
@@ -300,6 +311,7 @@ def default_scenarios() -> list[Scenario]:
             request_metric=300.0,
             expected_outcome=DiagnosisOutcome.DIAGNOSED,
             expected_top_hypothesis_contains="running out of memory",
+            expected_cause_label="out-of-memory",
         ),
         Scenario(
             id="connection-refused",
@@ -316,6 +328,7 @@ def default_scenarios() -> list[Scenario]:
             request_metric=850.0,
             expected_outcome=DiagnosisOutcome.DIAGNOSED,
             expected_top_hypothesis_contains="connection checkout depends on is being refused",
+            expected_cause_label="connection-refused",
         ),
         Scenario(
             id="dns-failure",
@@ -332,6 +345,7 @@ def default_scenarios() -> list[Scenario]:
             request_metric=600.0,
             expected_outcome=DiagnosisOutcome.DIAGNOSED,
             expected_top_hypothesis_contains="Name resolution is failing",
+            expected_cause_label="dns-failure",
         ),
         Scenario(
             id="tls-certificate-error",
@@ -348,6 +362,7 @@ def default_scenarios() -> list[Scenario]:
             request_metric=450.0,
             expected_outcome=DiagnosisOutcome.DIAGNOSED,
             expected_top_hypothesis_contains="TLS certificate check is failing",
+            expected_cause_label="tls-certificate",
         ),
         Scenario(
             id="database-deadlock",
@@ -364,6 +379,7 @@ def default_scenarios() -> list[Scenario]:
             request_metric=350.0,
             expected_outcome=DiagnosisOutcome.DIAGNOSED,
             expected_top_hypothesis_contains="database deadlock",
+            expected_cause_label="database-deadlock",
         ),
         Scenario(
             id="connection-pool-exhausted",
@@ -380,6 +396,7 @@ def default_scenarios() -> list[Scenario]:
             request_metric=550.0,
             expected_outcome=DiagnosisOutcome.DIAGNOSED,
             expected_top_hypothesis_contains="connection pool for search is exhausted",
+            expected_cause_label="connection-pool-exhausted",
         ),
         Scenario(
             id="rate-limited",
@@ -396,6 +413,7 @@ def default_scenarios() -> list[Scenario]:
             request_metric=800.0,
             expected_outcome=DiagnosisOutcome.DIAGNOSED,
             expected_top_hypothesis_contains="rate-limiting",
+            expected_cause_label="rate-limited",
         ),
         Scenario(
             id="auth-permission-error",
@@ -412,6 +430,7 @@ def default_scenarios() -> list[Scenario]:
             request_metric=250.0,
             expected_outcome=DiagnosisOutcome.DIAGNOSED,
             expected_top_hypothesis_contains="authentication or permission check is failing",
+            expected_cause_label="auth-permission",
         ),
         Scenario(
             id="image-pull-failure",
@@ -428,6 +447,7 @@ def default_scenarios() -> list[Scenario]:
             request_metric=100.0,
             expected_outcome=DiagnosisOutcome.DIAGNOSED,
             expected_top_hypothesis_contains="container image for search cannot be pulled",
+            expected_cause_label="image-pull-failure",
         ),
         Scenario(
             id="crash-loop",
@@ -444,6 +464,7 @@ def default_scenarios() -> list[Scenario]:
             request_metric=400.0,
             expected_outcome=DiagnosisOutcome.DIAGNOSED,
             expected_top_hypothesis_contains="crashing and restarting",
+            expected_cause_label="crash-loop",
         ),
         Scenario(
             id="queue-backlog",
@@ -460,6 +481,7 @@ def default_scenarios() -> list[Scenario]:
             request_metric=500.0,
             expected_outcome=DiagnosisOutcome.DIAGNOSED,
             expected_top_hypothesis_contains="work queue behind worker is backed up",
+            expected_cause_label="queue-backlog",
         ),
         Scenario(
             id="dependency-unavailable",
@@ -476,6 +498,7 @@ def default_scenarios() -> list[Scenario]:
             request_metric=900.0,
             expected_outcome=DiagnosisOutcome.DIAGNOSED,
             expected_top_hypothesis_contains="dependency of checkout is unavailable",
+            expected_cause_label="dependency-unavailable",
         ),
         Scenario(
             id="generic-error-rate",
@@ -492,6 +515,7 @@ def default_scenarios() -> list[Scenario]:
             request_metric=700.0,
             expected_outcome=DiagnosisOutcome.DIAGNOSED,
             expected_top_hypothesis_contains="failing on some requests",
+            expected_cause_label="generic-errors",
         ),
     ]
 
@@ -537,7 +561,11 @@ def run_scenario(
     backend, as it always has.
     """
     incident = Incident(
-        title=f"{scenario.title} on {scenario.target.service}",
+        # Generic on purpose: the scenario title names the fault,
+        # and a model backend sees the incident title, so using it
+        # here would leak the answer. Deterministic rules never
+        # read the title, so their scores are unchanged.
+        title=f"Incident on {scenario.target.service}",
         target=scenario.target,
     )
     report = ReasoningLoop(
@@ -550,6 +578,8 @@ def run_scenario(
         hypothesis_correct = top is None
     elif top is None:
         hypothesis_correct = False
+    elif top.cause_label is not None and scenario.expected_cause_label:
+        hypothesis_correct = top.cause_label == scenario.expected_cause_label
     else:
         hypothesis_correct = (
             scenario.expected_top_hypothesis_contains.lower()
@@ -576,6 +606,7 @@ def run_scenario(
         outcome_correct=outcome_correct,
         top_hypothesis=top.statement if top else None,
         top_hypothesis_confidence=top.confidence if top else 0.0,
+        top_cause_label=top.cause_label if top else None,
         hypothesis_correct=hypothesis_correct,
         diagnosis_correct=outcome_correct and hypothesis_correct,
         evidence_backed=evidence_backed,
