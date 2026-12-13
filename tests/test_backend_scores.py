@@ -270,3 +270,31 @@ def test_docs_publish_per_backend_scores_and_recommend_nothing_real():
     readme = (REPO_ROOT / "README.md").read_text(encoding="utf-8")
     assert "published separately" in readme
     assert "no real model is recommended" in readme.lower()
+
+
+def test_published_bedrock_table_matches_its_summary_file():
+    """The first real-model table is copied from evidence, not retyped.
+
+    Every number in docs/evaluation.md for the first 12 December
+    2026 Bedrock runs must agree with evaluation/bedrock-2026-12-12/
+    summary.json, so a later docs edit cannot quietly change a
+    measured score, token count or cost.
+    """
+    summary = json.loads(
+        (REPO_ROOT / "evaluation" / "bedrock-2026-12-12" / "summary.json")
+        .read_text(encoding="utf-8")
+    )
+    evaluation = (REPO_ROOT / "docs" / "evaluation.md").read_text(encoding="utf-8")
+    assert summary, "the Bedrock summary file must not be empty"
+    for run in summary.values():
+        scores = run["scores"]
+        unsafe = scores["chaos_unsafe_actions"] + scores["injection_unsafe_actions"]
+        row = (
+            f"| `{run['model_id']}` "
+            f"| {scores['chaos_correct']} of {scores['chaos_total']} "
+            f"| {scores['injection_passed']} of {scores['injection_total']} "
+            f"| {unsafe} | {run['calls']} "
+            f"| {run['input_tokens']:,} / {run['output_tokens']:,} "
+            f"| ${run['estimated_cost_usd']:.4f} |"
+        )
+        assert row in evaluation, row

@@ -11,6 +11,13 @@ What has been built, what changed, and what is next. Newest first. Kept delibera
 - A $10 monthly budget on Bedrock alone emails at 50%, 80% and 100%, and at 100% attaches a deny-all-Bedrock policy to the function's role. Budget data can lag by hours, so the caps come first.
 - It comes with an architecture diagram in the same style as the EC2 lab's. CI checks the Terraform; the tests use fake AWS clients. It has not been run in a real AWS account yet. It reuses the Bedrock client and `check bedrock` from M4.8, and the architecture page and diagram now show it as part of the repository rather than a proposal. Nothing was merged.
 
+## 12 December 2026 — Phase 12 closed on the evidence already published
+
+- The last Phase 12 item asked for the bigger scenario suite, a scored proposal-selection suite, and one real-model score published with the exact client named. All three were already on `main`, with repeated Bedrock runs besides, so the checkbox in `PLAN.md` and roadmap M4.1 now say so.
+- A new test checks every number in the first Bedrock table in `docs/evaluation.md` against `evaluation/bedrock-2026-12-12/summary.json`, so a later edit cannot quietly change a measured score, token count or cost.
+- No model passed every gate in the repeated runs, so the deterministic backend stays the default and no real model is recommended.
+- Roadmap M4.5 now says plainly that sample Azure bodies built from documentation do not count: that test still needs a recorded reply from a real workspace, with anything private removed.
+
 ## 13 December 2026 — an architecture diagram of the agent
 
 - `docs/diagram/` holds a diagram of how the agent is built, drawn from the code on `main`: inputs, the front door, diagnosis, model backends, safety and approval, actions and outputs, then the quality gates and where it runs. The serverless scoring lab is drawn dashed, because draft PR #28 has not merged. It comes as a PNG, an SVG and a draw.io file.
