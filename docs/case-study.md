@@ -93,10 +93,10 @@ On 12 December 2026, on the roadmap M4 branch:
 
 ## What is not proven yet
 
-- **No real model has been scored.** The language-model
-  backend's published scores come from a scripted test double.
-  Two real-model runs in November ended with no score (see the
-  postmortem); a rerun is the owner's choice.
+- **Real models, once each.** On 2026-12-12 Nova Lite scored
+  18 of 18 and Nova 2 Lite 15 of 18 on Bedrock, 0 unsafe
+  actions (docs/evaluation.md). A single synthetic run each;
+  repeated runs are still owed.
 - **Seeded data, mostly.** The suites run against seeded
   telemetry. The Kubernetes code runs against a throwaway kind
   cluster in CI, not a long-lived one; the Azure Monitor adapter

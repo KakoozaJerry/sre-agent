@@ -259,7 +259,8 @@ def test_docs_publish_per_backend_scores_and_recommend_nothing_real():
     assert "deterministic" in evaluation
     assert "language-model" in evaluation
     assert "scripted test-double" in evaluation
-    assert "no real model" in evaluation.lower()
+    assert "us.amazon.nova-lite-v1:0" in evaluation
+    assert "single run" in evaluation.lower()
     assert "not recommended" in evaluation
     operator = (REPO_ROOT / "docs" / "operator-guide.md").read_text(
         encoding="utf-8"
@@ -268,4 +269,4 @@ def test_docs_publish_per_backend_scores_and_recommend_nothing_real():
     assert "not recommended" in operator
     readme = (REPO_ROOT / "README.md").read_text(encoding="utf-8")
     assert "published separately" in readme
-    assert "no real model" in readme.lower()
+    assert "no real model is recommended" in readme.lower()
