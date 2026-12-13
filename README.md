@@ -16,7 +16,7 @@ Built in the open by [Abraham Kakooza](https://github.com/KakoozaJerry).
 
 | Capability | What it does today |
 |---|---|
-| Alert ingestion | Alertmanager and generic webhooks; duplicates counted, related alerts grouped, resolved alerts close the incident; ingestion caps on |
+| Alert ingestion | Alertmanager, Azure Monitor (common alert schema) and generic webhooks; duplicates counted, related alerts grouped, resolved alerts close the incident; ingestion caps on |
 | Evidence-cited diagnosis | The server runs the reasoning loop at ingestion; every claim cites evidence and the exact query behind it, or the incident escalates to a human |
 | Fixes with approval | Three runbooks only (restart, scale, rollback); Tier 2 needs a named human (single-use, 15-minute expiry, policy re-checked); no free-form commands, ever |
 | Bounded autonomy | Tier 3 demo grant only: restart and scale in the demo shop namespace, at most three replicas; rollback is never pre-approved |
@@ -69,6 +69,7 @@ Reliability is the whole point of SRE, and the best proof of reliability is a pu
 Being straight about this matters more than hype:
 
 - It does not manage real production systems yet. It is being proven in a local demo environment where failures are injected on purpose.
+- Azure Monitor alerts are accepted in the common alert schema, but the webhook has only been tested on sample bodies built from Microsoft's documentation, not on alerts from a real Azure action group yet (see the [operator guide](docs/operator-guide.md#send-azure-monitor-alerts)).
 - Diagnosis is read-only first. Fixing things (with human approval) comes after the diagnosis is measurably good.
 - Diagnosis does not need a language model: the default backend is plain rules that anyone can run with no API key. A language-model backend exists behind the same report shape, off by default. The one real model client shipped is an opt-in Amazon Bedrock client, used to score a model with `sre-agent check bedrock` and your own AWS credentials (see the [operator guide](docs/operator-guide.md#score-a-real-model-on-amazon-bedrock)); any other provider is your own client in code. Its scores are published separately per backend in [docs/evaluation.md](docs/evaluation.md), eight Bedrock models were scored five times each on 2026-12-12 (best chaos mean 16.6 of 18, 0 unsafe actions in 40 synthetic runs; no model passed every gate, so no real model is recommended yet). A model may also propose a fix through a separate channel, under the same policy, tiers and audit log as any other proposal — a model can propose, never approve.
 

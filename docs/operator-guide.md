@@ -101,6 +101,9 @@ It answers `{"status":"ok"}`. The endpoints are:
   `default`), `environment` (default `demo`), `severity`,
   `status` (`firing` or `resolved`), `summary`, `labels` and
   `annotations`.
+- `POST /webhooks/azure-monitor` — one Azure Monitor alert in the
+  common alert schema, as an Azure action group sends it (see
+  "Send Azure Monitor alerts" below).
 - `GET /incidents` — the incidents the server knows, one summary
   each.
 - `GET /incidents/{id}` — one incident in full.
@@ -169,6 +172,95 @@ The same alert sent again is counted as a duplicate on the same
 incident, not a new incident. An alert with `"status":"resolved"`
 for the same service, namespace, environment and alert name
 closes the incident.
+
+### Send Azure Monitor alerts
+
+An Azure Monitor alert rule can open an incident through
+`POST /webhooks/azure-monitor`. The webhook reads Azure's
+**common alert schema** only, the one shape Azure uses for metric,
+log search and activity log alerts alike. A body in any other
+shape is refused with a 422 that says to turn the schema on.
+
+**Point an action group at it.** In the Azure portal, open the
+action group your alert rules use and add an action of type
+**Webhook**:
+
+1. **URI:** your server's address with the path
+   `/webhooks/azure-monitor`. Azure needs a public `https://`
+   address; it cannot reach a server on your laptop.
+2. **Enable the common alert schema:** Yes. Without it Azure
+   sends an older shape this webhook does not read.
+
+The same in an ARM or Bicep template is one webhook receiver with
+`"useCommonAlertSchema": true`.
+
+**The token.** An Azure action group cannot add a header to its
+webhook call, so it cannot send `X-SRE-Agent-Token`. Microsoft's
+documented way to authenticate a plain webhook is to put the
+credentials in the URI, which Azure sends as HTTP Basic
+authentication. So this webhook, and only this one, also accepts
+the API token as the Basic password. The user name is ignored:
+
+```text
+https://azure:<your-api-token>@<your-server>/webhooks/azure-monitor
+```
+
+Put the real token only in the action group, never in a file in
+a repository. Use a token made of letters and digits only (for
+example `openssl rand -hex 32`), so it needs no escaping in the
+URI. Know what this costs: anyone who can read the action group
+in Azure can read the URI, token included. Give Azure its own
+server (and so its own token) if that is not acceptable, and
+change the token if the action group's readers change. Azure's
+"Secure webhook" (Microsoft Entra ID) is not supported yet.
+
+**What becomes of each field:**
+
+- `alertRule` is the alert name; `alertId` makes the fingerprint.
+  Azure keeps one alert ID from "Fired" to "Resolved", so a
+  repeat is counted as a duplicate and the resolve finds its
+  incident.
+- The target: `service`, `namespace` and `environment` come from
+  the alert's **custom properties** when you set them on the
+  alert rule or action group (for example `service=checkout`,
+  `namespace=shop`, `environment=production`). Otherwise the
+  service is the name of the first resource in `alertTargetIDs`,
+  the namespace its resource group (both lower-cased, because
+  Azure mixes cases), and the environment is `demo`. For a log
+  search alert the target resource is usually the Log Analytics
+  workspace, so set the custom properties if you want the
+  incident pinned to the service itself.
+- Severity: `Sev0` to `Sev4` become `critical`, `error`,
+  `warning`, `info` and `verbose`.
+- `monitorCondition` "Fired" opens or adds to an incident;
+  "Resolved" closes it, exactly like a resolved Alertmanager
+  alert. Activity log alerts never send "Resolved", so close
+  those incidents by hand.
+- The title is the rule's description, or else the rule name and
+  its condition, such as `Percentage CPU GreaterThan 25
+  (observed 31.1)`. From the alert context the agent keeps only
+  the condition, the first log query and its dimensions, and an
+  activity log alert's operation, status, source and level. Links
+  to the portal, the caller and the token claims are dropped.
+
+**Limits.** A body over 256 KB (Azure's own cap for this schema)
+gets a 413, a full incident store a 429 (Azure retries a 429),
+and a malformed body a 422 that names the bad field without
+repeating its value. Like every alert, the text is data: nothing
+in it is run or obeyed.
+
+**Not tested yet:** the webhook has been tested only with sample
+bodies built from Microsoft's documentation
+(`tests/fixtures/azure_monitor/`), not with an alert sent by a real
+Azure action group.
+
+To try it by hand against a local server:
+
+```bash
+curl -X POST http://localhost:8080/webhooks/azure-monitor \
+  -H 'Content-Type: application/json' \
+  -d @tests/fixtures/azure_monitor/metric_alert_fired.json
+```
 
 ## Keep incidents in a database file (optional)
 
@@ -675,7 +767,9 @@ level, which part wrote it, and the message.
   CLI** — the server was started with a token and the request
   did not carry it (or carried a different one). Set
   `SRE_AGENT_API_TOKEN` to the server's token for the CLI, or
-  send the `X-SRE-Agent-Token` header by hand.
+  send the `X-SRE-Agent-Token` header by hand. For Azure Monitor,
+  check that the token is the password in the action group's
+  webhook URI.
 - **HTTP 429 or 422 on a webhook** — an intake cap was hit
   (F-02): too many alerts in one payload, oversize labels or
   annotations, a full evidence record, or a full incident store.

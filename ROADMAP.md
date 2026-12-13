@@ -202,6 +202,16 @@ of Phases 0–12. It is not the place for new work items.
   `evaluation/bedrock-2026-12-12/`. No model passed every gate.*
   A serverless Lambda harness to rerun it from, with a $10 Bedrock
   budget and kill switch, is in `lab/aws-serverless/` (not run yet).
+- [x] **M4.10** Azure Monitor alert intake: a webhook that reads
+  Azure Monitor's common alert schema, so an Azure alert rule can
+  open, add to and resolve an incident like an Alertmanager alert.
+  *Done: `POST /webhooks/azure-monitor` and
+  `normalize_azure_monitor`, with the same caps, redaction and
+  dedupe as the other webhooks, a 256 KB body cap, and the API
+  token accepted as a Basic password (Azure cannot send a custom
+  header). Tested on sample bodies built from Microsoft's
+  documentation (metric, log search, activity log); not yet with
+  an alert from a real Azure action group.*
 
 ### M5: Show the work
 

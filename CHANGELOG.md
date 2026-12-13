@@ -16,6 +16,25 @@ the scored suites did not verify.
 
 ### Added
 
+- **Azure Monitor alert intake** (ROADMAP M4.10):
+  `POST /webhooks/azure-monitor` reads one alert in Azure
+  Monitor's common alert schema, the body an Azure action group's
+  webhook sends with the common schema turned on. Metric, log
+  search and activity log alerts open, add to and (for "Resolved")
+  close incidents like Alertmanager alerts. The target comes from
+  the alert's custom properties (`service`, `namespace`,
+  `environment`) or else from the first target resource's name and
+  resource group; Sev0 to Sev4 become critical, error, warning,
+  info and verbose. Bodies over 256 KB get a 413, malformed ones a
+  422 that does not repeat the input. Because an Azure action group
+  cannot send a custom header, this webhook alone also takes the
+  API token as the password of HTTP Basic authentication (the
+  credentials go in the action group's webhook URI). Tested on
+  sample bodies built from Microsoft's documentation, in
+  `tests/fixtures/azure_monitor/`; not yet with an alert from a
+  real Azure action group. The operator guide says how to point an
+  action group at it.
+
 - **A serverless Bedrock scoring lab** (`lab/aws-serverless/`):
   Terraform for one Lambda function (Python 3.13, arm64, 256 MB,
   60 s, concurrency 2) in front of two Amazon Nova models through

@@ -32,9 +32,9 @@
 <text x="54.0" y="224.0" font-family="'DejaVu Sans Mono', monospace" font-size="13.5" font-weight="400" fill="#475569" text-anchor="start">POST /webhooks/alertmanager</text>
 <text x="54.0" y="244.0" font-family="Inter, 'DejaVu Sans', sans-serif" font-size="15" font-weight="400" fill="#334155" text-anchor="start">Firing alerts, in batches</text>
 <rect x="319.3" y="176.0" width="261.3" height="87.0" rx="10" fill="#FFFFFF" stroke="#475569" stroke-width="1.5"/>
-<text x="331.3" y="205.0" font-family="Inter, 'DejaVu Sans', sans-serif" font-size="17" font-weight="600" fill="#0F172A" text-anchor="start">Any other alert tool</text>
-<text x="331.3" y="224.0" font-family="'DejaVu Sans Mono', monospace" font-size="13.5" font-weight="400" fill="#475569" text-anchor="start">POST /webhooks/generic</text>
-<text x="331.3" y="244.0" font-family="Inter, 'DejaVu Sans', sans-serif" font-size="15" font-weight="400" fill="#334155" text-anchor="start">One small JSON alert</text>
+<text x="331.3" y="205.0" font-family="Inter, 'DejaVu Sans', sans-serif" font-size="17" font-weight="600" fill="#0F172A" text-anchor="start">Azure Monitor, other tools</text>
+<text x="331.3" y="224.0" font-family="'DejaVu Sans Mono', monospace" font-size="13.5" font-weight="400" fill="#475569" text-anchor="start">POST /webhooks/azure-monitor</text>
+<text x="331.3" y="244.0" font-family="Inter, 'DejaVu Sans', sans-serif" font-size="15" font-weight="400" fill="#334155" text-anchor="start">Common schema, or /generic</text>
 <rect x="596.7" y="176.0" width="261.3" height="87.0" rx="10" fill="#FFFFFF" stroke="#475569" stroke-width="1.5"/>
 <text x="608.7" y="205.0" font-family="Inter, 'DejaVu Sans', sans-serif" font-size="17" font-weight="600" fill="#0F172A" text-anchor="start">Operator at a terminal</text>
 <text x="608.7" y="224.0" font-family="'DejaVu Sans Mono', monospace" font-size="13.5" font-weight="400" fill="#475569" text-anchor="start">sre-agent (cli.py)</text>

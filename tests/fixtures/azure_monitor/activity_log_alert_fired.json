@@ -1,0 +1,44 @@
+{
+  "schemaId": "azureMonitorCommonAlertSchema",
+  "data": {
+    "essentials": {
+      "alertId": "/subscriptions/00000000-0000-0000-0000-000000000000/providers/Microsoft.AlertsManagement/alerts/dddd3d3d-ee4e-ff5f-aa6a-bbbbbb7b7b7b",
+      "alertRule": "VM restarted",
+      "severity": "Sev4",
+      "signalType": "Activity Log",
+      "monitorCondition": "Fired",
+      "monitoringService": "Activity Log - Administrative",
+      "alertTargetIDs": [
+        "/subscriptions/00000000-0000-0000-0000-000000000000/resourcegroups/pipelinealertrg/providers/microsoft.compute/virtualmachines/wcus-r2-actlog"
+      ],
+      "configurationItems": [
+        "wcus-r2-actlog"
+      ],
+      "originAlertId": "eeee4e4e-ff5f-aa6a-bb7b-cccccc8c8c8c",
+      "firedDateTime": "2019-03-22T13:56:24.3713213Z",
+      "description": null,
+      "essentialsVersion": "1.0",
+      "alertContextVersion": "1.0"
+    },
+    "alertContext": {
+      "authorization": {
+        "action": "Microsoft.Compute/virtualMachines/restart/action",
+        "scope": "/subscriptions/00000000-0000-0000-0000-000000000000/resourceGroups/PipeLineAlertRG/providers/Microsoft.Compute/virtualMachines/WCUS-R2-ActLog"
+      },
+      "channels": "Operation",
+      "claims": "{\"aud\":\"https://management.core.windows.net/\",\"appid\":\"11112222-bbbb-3333-cccc-4444dddd5555\",\"ver\":\"1.0\"}",
+      "caller": "someone@example.com",
+      "correlationId": "aaaa0000-bb11-2222-33cc-444444dddddd",
+      "eventSource": "Administrative",
+      "eventTimestamp": "2019-03-22T13:56:31.2917159+00:00",
+      "eventDataId": "aaaabbbb-0000-cccc-1111-dddd2222eeee",
+      "level": "Informational",
+      "operationName": "Microsoft.Compute/virtualMachines/restart/action",
+      "operationId": "aaaaaaaa-0000-1111-2222-bbbbbbbbbbbb",
+      "status": "Succeeded",
+      "subStatus": "",
+      "submissionTimestamp": "2019-03-22T13:56:54.067593+00:00"
+    },
+    "customProperties": null
+  }
+}

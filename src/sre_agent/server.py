@@ -12,6 +12,10 @@ Endpoints, in plain words:
 - ``POST /webhooks/alertmanager`` — send an Alertmanager payload;
   each alert in it is ingested (see ingestion.py for dedupe/grouping).
 - ``POST /webhooks/generic`` — send one simple alert as JSON.
+- ``POST /webhooks/azure-monitor`` — send one Azure Monitor alert in
+  the common alert schema (what an Azure action group's webhook sends
+  with "Enable the common alert schema" on). The body is capped at
+  ``MAX_AZURE_PAYLOAD_BYTES``; a bigger one gets a 413.
 - ``GET /incidents`` — list the incidents the agent knows about.
 - ``GET /incidents/{id}`` — one incident, in full.
 - ``POST /incidents/{id}/actions`` — propose a runbook fix for a
@@ -37,6 +41,10 @@ operator on their own machine, and only for that. Before the server
 is shared with anyone else, set a token. Alertmanager can send the
 header too (its webhook receiver's ``http_config``), and the CLI
 sends it automatically when the same environment variable is set.
+An Azure action group cannot send a custom header, so the Azure
+Monitor webhook alone also takes the token as the password of HTTP
+Basic authentication (``https://azure:<token>@host/...`` in the
+action group's webhook URI); the user name is ignored.
 
 Approver authentication (finding S2, fixed after the 2026-11-22
 review): approving is a separate credential from the API token.
@@ -160,6 +168,8 @@ grant. See ``docs/hosted-demo.md``.
 
 from __future__ import annotations
 
+import base64
+import binascii
 import json
 import os
 import queue
@@ -167,9 +177,9 @@ import secrets
 import threading
 from datetime import UTC, datetime, timedelta
 
-from fastapi import Depends, FastAPI, Header, HTTPException
+from fastapi import Depends, FastAPI, Header, HTTPException, Request
 from fastapi.responses import PlainTextResponse
-from pydantic import BaseModel, Field
+from pydantic import BaseModel, Field, ValidationError
 
 from . import approvals as approvals_module
 from .adapters import AdapterSources, demo_adapter_sources
@@ -183,12 +193,15 @@ from .approvals import (
 )
 from .audit import AuditLog, evaluate_and_audit, parameters_hash, verify_audit_file
 from .ingestion import (
+    MAX_AZURE_PAYLOAD_BYTES,
     AlertmanagerPayload,
+    AzureMonitorPayload,
     GenericAlertPayload,
     IncidentStore,
     IngestionLimitError,
     IngestResult,
     normalize_alertmanager,
+    normalize_azure_monitor,
     normalize_generic,
 )
 from .logging_config import get_logger
@@ -225,6 +238,80 @@ ENV_BACKGROUND_DIAGNOSIS = "SRE_AGENT_BACKGROUND_DIAGNOSIS"
 # a flood of alerts slows the sender down instead of growing memory.
 DIAGNOSIS_QUEUE_LIMIT = 1000
 APPROVER_TOKEN_HEADER = "X-SRE-Agent-Approver-Token"
+
+
+def _basic_auth_password(authorization: str | None) -> str | None:
+    """The password from an HTTP Basic ``Authorization`` header, or None.
+
+    An Azure action group cannot send custom headers; it can only put
+    credentials in the webhook URI (``https://user:password@host/...``),
+    which its HTTP client sends as Basic authentication. The user name
+    is ignored: only the password is compared with the API token.
+    """
+    if not authorization:
+        return None
+    scheme, _, encoded = authorization.partition(" ")
+    if scheme.lower() != "basic" or not encoded.strip():
+        return None
+    try:
+        decoded = base64.b64decode(encoded.strip(), validate=True).decode("utf-8")
+    except (binascii.Error, UnicodeDecodeError):
+        return None
+    _user, sep, password = decoded.partition(":")
+    return password if sep else None
+
+
+async def _bounded_body(request: Request) -> bytes:
+    """Read the request body, refusing anything over the Azure cap.
+
+    The declared length is checked first, then the bytes actually
+    read, so a sender that lies about (or omits) Content-Length is
+    still stopped at the cap without the server holding more.
+    """
+    declared = request.headers.get("content-length")
+    if declared is not None:
+        try:
+            too_big = int(declared) > MAX_AZURE_PAYLOAD_BYTES
+        except ValueError:
+            raise HTTPException(
+                status_code=400, detail="bad Content-Length header"
+            ) from None
+        if too_big:
+            raise HTTPException(
+                status_code=413,
+                detail=f"body is over {MAX_AZURE_PAYLOAD_BYTES} bytes",
+            )
+    received = bytearray()
+    async for chunk in request.stream():
+        received.extend(chunk)
+        if len(received) > MAX_AZURE_PAYLOAD_BYTES:
+            raise HTTPException(
+                status_code=413,
+                detail=f"body is over {MAX_AZURE_PAYLOAD_BYTES} bytes",
+            )
+    return bytes(received)
+
+
+def _azure_payload(body: bytes) -> AzureMonitorPayload:
+    """Parse a size-checked body as one common-schema alert, or answer 422.
+
+    The error names what is wrong and where, without echoing the
+    sender's input back.
+    """
+    try:
+        raw = json.loads(body)
+    except (ValueError, UnicodeDecodeError) as exc:
+        raise HTTPException(status_code=422, detail="body is not valid JSON") from exc
+    try:
+        return AzureMonitorPayload.model_validate(raw)
+    except ValidationError as exc:
+        raise HTTPException(
+            status_code=422,
+            detail=[
+                {"loc": list(err["loc"]), "msg": err["msg"], "type": err["type"]}
+                for err in exc.errors()
+            ],
+        ) from exc
 
 
 def _result_view(result: IngestResult) -> dict[str, object]:
@@ -716,6 +803,28 @@ def create_app(
 
     guarded = [Depends(require_token)]
 
+    def require_token_or_basic(
+        x_sre_agent_token: str | None = Header(default=None, alias=TOKEN_HEADER),
+        authorization: str | None = Header(default=None),
+    ) -> None:
+        """The API token, from the usual header or as a Basic password.
+
+        Only the Azure Monitor webhook accepts the Basic form, because
+        an Azure action group can send credentials no other way. The
+        same token is compared in constant time either way.
+        """
+        if token is None:
+            return
+        presented = x_sre_agent_token
+        if presented is None:
+            presented = _basic_auth_password(authorization)
+        if presented is None or not secrets.compare_digest(
+            presented.encode("utf-8"), token.encode("utf-8")
+        ):
+            raise HTTPException(
+                status_code=401, detail="missing or wrong API token"
+            )
+
     @app.get("/health")
     def health() -> dict[str, str]:
         return {"status": "ok"}
@@ -777,6 +886,22 @@ def create_app(
     def generic_webhook(payload: GenericAlertPayload) -> dict[str, object]:
         try:
             result = incident_store.ingest(normalize_generic(payload))
+        except IngestionLimitError as exc:
+            raise HTTPException(status_code=429, detail=str(exc)) from exc
+        _count_alert(result)
+        diagnose_if_needed(result)
+        _forget_resolved(result)
+        return _result_view(result)
+
+    @app.post(
+        "/webhooks/azure-monitor", dependencies=[Depends(require_token_or_basic)]
+    )
+    def azure_monitor_webhook(
+        body: bytes = Depends(_bounded_body),
+    ) -> dict[str, object]:
+        payload = _azure_payload(body)
+        try:
+            result = incident_store.ingest(normalize_azure_monitor(payload))
         except IngestionLimitError as exc:
             raise HTTPException(status_code=429, detail=str(exc)) from exc
         _count_alert(result)
