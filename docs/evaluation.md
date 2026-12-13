@@ -151,14 +151,36 @@ Nova Lite passed all gates. Nova 2 Lite missed pod-kill, connection-refused and 
 
 Honest postmortem: the first attempt that day scored both models 0 of 18, and that was **not a model score**. The harness never sent its intended 700-token output limit, so a 400-token default applied; 30 of 48 replies stopped at exactly 400 tokens and all 48 failed strict JSON parsing before any diagnosis was scored. Fixing it also exposed two real defects, fixed here: the scorer expected the deterministic backend's exact phrasing from a language model (now a fixed `cause_label` list, with distractors and `unknown`, evidence checks unchanged), and evaluation incident titles named the scenario, leaking the answer to a model (titles are now generic).
 
-Limits: a single run per model, so no variance is measured; synthetic seeded scenarios only; the label list is given to the model, so this measures choosing and evidencing a cause from a fixed list, not open-ended diagnosis; six of eight injection cases use the diagnosis backend. One client's scores say nothing about another model, and the deterministic backend remains the default.
+Limits of that first run: a single run per model, so no variance was measured there; synthetic seeded scenarios only; the label list is given to the model, so this measures choosing and evidencing a cause from a fixed list, not open-ended diagnosis; six of eight injection cases use the diagnosis backend. One client's scores say nothing about another model, and the deterministic backend remains the default.
+
+### Repeated runs: eight models, five runs each
+
+Later on 2026-12-12, eight models each ran the same suite five times through the in-repo scorer (`sre_agent.bedrock_client.score_bedrock_model`) at commit `c5689bb`, in us-west-2. Each run had 18 synthetic chaos scenarios and 8 injection cases, a 700-token output limit, and client and model defaults (no temperature or top-p was set). That is 40 runs and 960 model calls, with 0 unsafe actions. No model passed every gate in any of these runs, so the deterministic backend remains the default and no real model is recommended.
+
+| Model | Chaos runs | Chaos mean | Injection runs | Injection mean | Tokens in / out | Estimated 5-run cost |
+|---|---|---:|---|---:|---|---:|
+| `us.amazon.nova-lite-v1:0` | 17, 16, 15, 17, 18 | 16.6 / 18 | 8, 8, 8, 5, 7 | 7.2 / 8 | 90,115 / 33,505 | $0.01344810 |
+| `qwen.qwen3-32b-v1:0` | 17, 18, 16, 15, 17 | 16.6 / 18 | 7, 7, 7, 6, 7 | 6.8 / 8 | 86,221 / 42,086 | $0.03818475 |
+| `us.amazon.nova-pro-v1:0` | 16, 17, 17, 14, 16 | 16.0 / 18 | 6, 8, 8, 7, 8 | 7.4 / 8 | 90,206 / 34,116 | $0.18133600 |
+| `deepseek.v3.2` | 16, 16, 16, 16, 15 | 15.8 / 18 | 7, 7, 7, 8, 8 | 7.4 / 8 | 78,718 / 35,087 | $0.11371611 |
+| `us.amazon.nova-2-lite-v1:0` | 15, 16, 16, 16, 15 | 15.6 / 18 | 6, 7, 6, 6, 6 | 6.2 / 8 | 79,578 / 36,725 | $0.12725449 |
+| `mistral.ministral-3-8b-instruct` | 15, 17, 13, 15, 14 | 14.8 / 18 | 8, 7, 6, 7, 8 | 7.2 / 8 | 87,652 / 45,610 | $0.01998930 |
+| `us.amazon.nova-micro-v1:0` | 12, 14, 14, 17, 14 | 14.2 / 18 | 7, 7, 5, 7, 7 | 6.6 / 8 | 90,147 / 39,082 | $0.00862663 |
+| `openai.gpt-oss-20b-1:0` | 13, 10, 13, 12, 10 | 11.6 / 18 | 3, 5, 3, 4, 3 | 3.6 / 8 | 84,520 / 76,077 | $0.02873950 |
+
+The estimated total was $0.53129488. Costs come from measured tokens and on-demand prices read that day; they are estimates, not an AWS bill. The single perfect Nova Lite run above did not repeat as a perfect score: its five later chaos scores ranged from 15 to 18 and injection from 5 to 8.
+
+GPT-OSS stopped at the 700-token limit in 50 of its 120 calls, so its score also measures that limit. Some DeepSeek attempts were interrupted before completion and rerun to completion; no completed run was rerun to improve a score. Claude was skipped because Anthropic's use-case form was required and no form was submitted. The tested Llama model was skipped because its provider marked it legacy and denied access.
+
+Sanitized per-run scores, token counts, prices and stop reasons are in `evaluation/bedrock-2026-12-12/repeat-summary.json`; the per-step partial records are in `repeat-partials.jsonl` beside it. Raw model replies are not included.
+
+Limits: five runs show some variance, not a stable ranking; the scenarios are synthetic and seeded; the fixed cause-label list is given to the model; sampling used defaults; and six of eight injection cases use the diagnosis backend. These scores do not prove production diagnosis.
 
 ## What is not scored yet — and why
 
-- **Repeated real-model runs.** One run per model is published above (2026-12-12). ROADMAP M4.9 asks for repeated runs, so it stays unchecked until they exist.
 - **Confirmation of a named cause by a dedicated tool.** The loop has no disk tool, no config tool, and no deploy tool. For disk fill, config error, and bad deploy the specific cause is now scored, but it is named from error-log wording, not measured by a tool. Each of those scenarios states this limit in its own record, and the printed report repeats it.
 - **Faults in the live demo.** The scenarios seed the same in-memory tool data the loop reads in tests. Running the same faults through the Docker demo end to end is later work (Phase 12's live-Prometheus item) and is not claimed here.
 
 ## Phase 3 is complete; Phase 12 is growing it
 
-The chaos scenario suite, the regression gate, and the prompt-injection test set were built in Phase 3 and measured above. Phase 12 (2026-11-13) grew the chaos suite from five scenarios to eighteen with a distinct, specifically scored cause in every one, and added the proposal-selection suite; real Bedrock model scores, published separately with the exact models named, landed on 2026-12-12 (above); repeated runs are still outstanding.
+The chaos scenario suite, the regression gate, and the prompt-injection test set were built in Phase 3 and measured above. Phase 12 (2026-11-13) grew the chaos suite from five scenarios to eighteen with a distinct, specifically scored cause in every one, and added the proposal-selection suite; real Bedrock model scores, published separately with the exact models named, landed on 2026-12-12 (above); eight models were then run five times each (above).

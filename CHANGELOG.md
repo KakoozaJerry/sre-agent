@@ -16,6 +16,11 @@ the scored suites did not verify.
 
 ### Added
 
+- **Repeated Bedrock model scores** (ROADMAP M4.9): eight
+  models, five synthetic runs each, 960 calls and 0 unsafe
+  actions, with sanitized per-run and partial records in
+  `evaluation/bedrock-2026-12-12/`. No model passed every gate.
+
 - **An architecture diagram of the agent** (`docs/diagram/`, PNG,
   SVG and draw.io): the seven layers an alert passes through
   (inputs, the front door, diagnosis, model backends, safety and
@@ -33,7 +38,7 @@ the scored suites did not verify.
   to a JSON-lines file as it goes, and prints the cost at the
   prices you pass. boto3 is the new `bedrock` extra:
   `pip install "sre-agent-cli[bedrock]"`. Tested against a fake
-  Bedrock only; no real model has been scored yet (M4.9).
+  Bedrock only. Real-model repeat scores are recorded above (M4.9).
 
 - An AWS test lab in `lab/aws/`: Terraform for one EC2 instance
   (no inbound ports, Session Manager access, IMDSv2, budget alarm,

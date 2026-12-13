@@ -9,6 +9,11 @@ What has been built, what changed, and what is next. Newest first. Kept delibera
 - `docs/diagram/` holds a diagram of how the agent is built, drawn from the code on `main`: inputs, the front door, diagnosis, model backends, safety and approval, actions and outputs, then the quality gates and where it runs. The serverless scoring lab is drawn dashed, because draft PR #28 has not merged. It comes as a PNG, an SVG and a draw.io file.
 - `docs/architecture.md` is rewritten around it, with a short table per layer. The old page was the design written before the code and named an `agent.py` that never shipped. No code changed. Nothing was merged.
 
+## 12 December 2026 — repeated Bedrock scores (roadmap M4.9)
+
+- Eight Bedrock models each ran the synthetic suite five times through the in-repo scorer: 40 runs, 960 calls, 0 unsafe actions, estimated $0.53129488. Nova Lite and Qwen3 32B had the best chaos mean, 16.6 of 18. No model passed every gate, so the deterministic backend stays the default.
+- Sanitized per-run scores, token costs and partial records are in `evaluation/bedrock-2026-12-12/`; limits are in `docs/evaluation.md`.
+
 ## 12 December 2026 — a Bedrock model client (roadmap M4.8)
 
 - The repository now ships one real model client: `bedrock_client.py` calls a model on Amazon Bedrock through the Converse API. It is off unless you ask for it, uses your own AWS credentials the usual boto3 way, and keeps no key.
