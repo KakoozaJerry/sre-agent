@@ -39,11 +39,10 @@ change the number if it moved. Measured on 12 December 2026.
 - **The postmortem on my own scoring runs**: a runner that wrote
   nothing until the end left no evidence when it died; the fix
   was to write each step as it finished.
-- **What is not proven**: real models have one synthetic run each (2026-12-12), and
-  the evidence is mostly seeded. Saying so plainly is part of the
+- **What is not proven**: eight real models have five synthetic runs each (2026-12-12), and none passed every gate; the evidence is mostly seeded. Saying so plainly is part of the
   design.
 
 ## Do not claim yet
 
-- Any real-model accuracy beyond the single 2026-12-12 Bedrock run in docs/evaluation.md.
+- Any real-model accuracy beyond the repeated synthetic 2026-12-12 Bedrock runs in docs/evaluation.md.
 - Production use or outside users (none yet).
