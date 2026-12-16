@@ -16,6 +16,15 @@ the scored suites did not verify.
 
 ### Added
 
+- **A test of the KQL reader against a recorded real reply**
+  (ROADMAP M4.5, not finished): `tests/test_kql_recorded_reply.py`
+  runs every reply in `tests/fixtures/log_analytics/` through the
+  live Log Analytics backend and the adapter, and
+  `python -m sre_agent.adapters.kql_recording` redacts a raw reply
+  (GUIDs, resource ids, emails, IP addresses, known secrets and
+  machine or account columns) and refuses to write one that still
+  looks private. No real reply is recorded yet, so the test is
+  skipped; `docs/kql-recording.md` gives the one capture step.
 - **A serverless Bedrock scoring lab** (`lab/aws-serverless/`):
   Terraform for one Lambda function (Python 3.13, arm64, 256 MB,
   60 s, concurrency 2) in front of two Amazon Nova models through
