@@ -140,22 +140,22 @@ def test_a_device_is_refused_without_reading_it() -> None:
 def test_a_named_pipe_is_refused_without_blocking(tmp_path: Path) -> None:
     pipe = tmp_path / "logs.pipe"
     os.mkfifo(pipe)
-    outcome: list[BaseException | None] = []
+    outcome: list[str] = []
 
     def search() -> None:
         try:
             FileLogsBackend(pipe).search(SearchLogsRequest())
-        except BaseException as exc:  # recorded for the assertion below
-            outcome.append(exc)
+        except LogFileRefused:
+            outcome.append("refused")
         else:
-            outcome.append(None)
+            outcome.append("read")
 
     worker = threading.Thread(target=search, daemon=True)
     worker.start()
     worker.join(timeout=5)
     # Before M6.1 the open waited forever for a writer.
     assert not worker.is_alive(), "reading a named pipe blocked"
-    assert isinstance(outcome[0], LogFileRefused)
+    assert outcome == ["refused"]
 
 
 def test_a_missing_file_is_still_empty_not_an_error(tmp_path: Path) -> None:
