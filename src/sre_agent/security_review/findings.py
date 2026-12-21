@@ -159,11 +159,18 @@ SECURITY_FINDINGS: list[SecurityFinding] = [
         id="F-07",
         title="The log-file backend reads a caller-chosen path",
         severity="info",
-        status="accepted, with the boundary stated",
+        status="improved after v0.3.0 — pass allowed_dir to pin it to one folder",
         summary=(
-            "FileLogsBackend reads whatever file path its caller gives "
-            "it. Only demo and test code chooses that path today; the "
-            "path must never come from telemetry or an API request."
+            "FileLogsBackend reads the file path its caller gives it. "
+            "It now reads only a plain file (a folder, a device such "
+            "as /dev/zero or a named pipe is refused, without "
+            "blocking), only the newest 4 MiB and 20,000 lines of it, "
+            "and, given allowed_dir, only a file inside that folder "
+            "once '..' and links are followed, checked when built and "
+            "again on every read. What remains, stated plainly: the "
+            "folder pin is opt-in, so without allowed_dir the path "
+            "must come only from operator code or configuration, "
+            "never from telemetry, an alert or an API request."
         ),
     ),
     SecurityFinding(
