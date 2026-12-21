@@ -64,6 +64,19 @@ the scored suites did not verify.
   `lab/aws/diagram/` (PNG, SVG and draw.io), drawn with the official
   AWS Architecture Icons and shown in `lab/aws/README.md`.
 
+### Security
+
+- **The log-file backend keeps finding F-07's boundary in code**
+  (ROADMAP M6.1). `FileLogsBackend` takes an optional
+  `allowed_dir`: the file must sit inside it once `..` and links
+  are followed, checked when the backend is built and on every
+  read. It reads only a plain file, opened without following a
+  final link and without blocking, so `/dev/zero` or a named pipe
+  is refused with `LogFileRefused` instead of filling memory or
+  hanging. It reads at most the newest 4 MiB and 20,000 lines, and
+  bad UTF-8 no longer stops the read. F-07 is improved, not
+  closed: the folder pin is opt-in.
+
 ## [0.3.0] — 2026-12-12
 
 Prepared on 12 December 2026; the release is published when the

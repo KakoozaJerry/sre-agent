@@ -44,9 +44,12 @@ assembled for the Compose demo in ``demo_live.py``.
 
 from __future__ import annotations
 
+import errno
 import json
 import math
+import os
 import re
+import stat
 import urllib.parse
 import urllib.request
 from datetime import UTC, datetime
@@ -69,6 +72,10 @@ MAX_POINTS_PER_SERIES = 200
 MAX_LOG_LIMIT = 100
 MAX_LOG_MESSAGE_CHARS = 500
 MAX_EVIDENCE_SUMMARY_CHARS = 1000
+# The file log backend reads at most this much of a file, newest
+# part first kept, so a huge log cannot fill memory (finding F-07).
+MAX_LOG_FILE_BYTES = 4 * 1024 * 1024
+MAX_LOG_FILE_LINES = 20_000
 
 # Words in a PromQL query that are functions or keywords, not metric
 # names. The demo backend uses this to find the metric being asked
@@ -516,6 +523,15 @@ class InMemoryLogsBackend:
         return [e for e in self._entries if _entry_matches(e, request)]
 
 
+class LogFileRefused(ValueError):
+    """A log file path or file the file backend will not read.
+
+    Raised for a path outside the backend's pinned folder, and for
+    anything that is not a plain file (a folder, a device such as
+    ``/dev/zero``, a named pipe). Finding F-07.
+    """
+
+
 class FileLogsBackend:
     """Demo log backend that searches a plain file, one line at a time.
 
@@ -523,22 +539,131 @@ class FileLogsBackend:
     ``service``, ``namespace``, ``level`` and ``timestamp`` fields.
     A missing file simply gives no lines; it is not an error, so a
     demo with no log file yet still works.
+
+    How finding F-07 is kept in code (ROADMAP M6.1):
+
+    - **One folder, when asked.** Pass ``allowed_dir`` and the file
+      must sit inside that folder once ``..`` and symbolic links
+      are followed; a relative path is taken inside it. A path that
+      leaves the folder is refused when the backend is built, and
+      checked again on every read, so a link swapped in later is
+      refused too. Without ``allowed_dir`` the backend still reads
+      whatever path its caller names: that path must come only
+      from operator code or configuration, never from telemetry,
+      an alert or an API request.
+    - **Only a plain file.** The file is opened without following
+      a final symbolic link and without blocking, then checked on
+      the open handle: a folder, a device or a named pipe is
+      refused, so ``/dev/zero`` or a pipe nobody writes to cannot
+      hang or flood a search.
+    - **A bounded read.** At most the newest ``max_bytes`` (4 MiB
+      by default, never more) and ``MAX_LOG_FILE_LINES`` lines are
+      read, so a very large file cannot fill memory. Bytes that are
+      not valid UTF-8 are replaced, not fatal.
     """
 
-    def __init__(self, path: str | Path, default_service: str = "unknown") -> None:
-        self._path = Path(path)
+    def __init__(
+        self,
+        path: str | Path,
+        default_service: str = "unknown",
+        *,
+        allowed_dir: str | Path | None = None,
+        max_bytes: int = MAX_LOG_FILE_BYTES,
+    ) -> None:
+        if not 1 <= max_bytes <= MAX_LOG_FILE_BYTES:
+            raise ValueError(
+                f"max_bytes must be between 1 and {MAX_LOG_FILE_BYTES}"
+            )
+        self._allowed_dir: Path | None = None
+        if allowed_dir is not None:
+            root = Path(allowed_dir).resolve()
+            if not root.is_dir():
+                raise LogFileRefused("the allowed log folder is not a folder")
+            self._allowed_dir = root
+            given = Path(path)
+            self._path = given if given.is_absolute() else root / given
+            self._checked_path()
+        else:
+            self._path = Path(path)
         self._default_service = default_service
+        self._max_bytes = max_bytes
+
+    def _checked_path(self) -> Path:
+        """The path to open, after the folder pin (if any) is checked.
+
+        The path is resolved fresh each time, so a symbolic link
+        that now points outside the folder is caught on this read.
+        The resolved path is then opened without following a final
+        link, so a link swapped in between the check and the open is
+        refused rather than followed.
+        """
+        resolved = self._path.resolve()
+        if self._allowed_dir is not None and not resolved.is_relative_to(
+            self._allowed_dir
+        ):
+            # The path itself is not repeated: it may have come from
+            # somewhere it should not have.
+            raise LogFileRefused("the log file is outside the allowed folder")
+        return resolved
+
+    def _read_text(self) -> str | None:
+        """The newest part of the file as text, or None if it is missing."""
+        path = self._checked_path()
+        flags = (
+            os.O_RDONLY
+            | getattr(os, "O_NONBLOCK", 0)
+            | getattr(os, "O_NOFOLLOW", 0)
+            | getattr(os, "O_CLOEXEC", 0)
+        )
+        try:
+            fd = os.open(path, flags)
+        except FileNotFoundError:
+            return None
+        except IsADirectoryError as exc:
+            raise LogFileRefused("the log path is a folder, not a file") from exc
+        except OSError as exc:
+            if exc.errno == errno.ELOOP:
+                raise LogFileRefused("the log path is a symbolic link") from exc
+            raise
+        try:
+            info = os.fstat(fd)
+        except OSError:
+            os.close(fd)
+            raise
+        if stat.S_ISDIR(info.st_mode):
+            os.close(fd)
+            raise LogFileRefused("the log path is a folder, not a file")
+        if not stat.S_ISREG(info.st_mode):
+            os.close(fd)
+            raise LogFileRefused("the log path is not a plain file")
+        with os.fdopen(fd, "rb") as handle:
+            cut = info.st_size > self._max_bytes
+            if cut:
+                handle.seek(info.st_size - self._max_bytes)
+            data = handle.read(self._max_bytes)
+        if cut:
+            # The first line is most likely cut in half: drop it.
+            newline = data.find(b"\n")
+            data = data[newline + 1 :] if newline >= 0 else b""
+            log.warning(
+                "log file is larger than %d bytes; only its newest part was read",
+                self._max_bytes,
+            )
+        return data.decode("utf-8", errors="replace")
 
     def _load(self) -> list[LogEntry]:
-        if not self._path.exists():
+        text = self._read_text()
+        if text is None:
             return []
-        entries: list[LogEntry] = []
-        for line in self._path.read_text(encoding="utf-8").splitlines():
-            line = line.strip()
-            if not line:
-                continue
-            entries.append(self._parse_line(line))
-        return entries
+        lines = [line.strip() for line in text.splitlines()]
+        lines = [line for line in lines if line]
+        if len(lines) > MAX_LOG_FILE_LINES:
+            log.warning(
+                "log file has more than %d lines; only the newest were read",
+                MAX_LOG_FILE_LINES,
+            )
+            lines = lines[-MAX_LOG_FILE_LINES:]
+        return [self._parse_line(line) for line in lines]
 
     def _parse_line(self, line: str) -> LogEntry:
         try:

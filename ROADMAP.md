@@ -221,3 +221,19 @@ of Phases 0–12. It is not the place for new work items.
   measured numbers (`PLAN.md` Section 13). *Done:
   `docs/resume-bullets.md`, each bullet with the command that
   prints its number.*
+
+### M6: Close the open security findings
+
+- [x] **M6.1** Keep finding F-07's boundary in code, not only in
+  writing. `FileLogsBackend` read any path its caller named, all
+  of it at once, and would fill memory on `/dev/zero` or hang on
+  a named pipe. Done when a caller can pin it to one folder and a
+  path out of it (`..` or a link) is refused when built and on
+  every read; only a plain file is read, without blocking; at
+  most the newest 4 MiB and 20,000 lines are read; bad UTF-8 is
+  replaced, not fatal; and F-07's status says what changed and
+  what remains. Needs nothing from Abraham. *Done 21 December
+  2026: `allowed_dir`, `max_bytes` and `LogFileRefused` in
+  `tools.py`, 17 tests in `tests/test_roadmap_m6.py`, F-07 marked
+  improved (the pin is opt-in) in `docs/security-review.md` and
+  `security_review/findings.py`.*
