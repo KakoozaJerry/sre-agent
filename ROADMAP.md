@@ -11,10 +11,13 @@ of Phases 0–12. It is not the place for new work items.
 
 - **Shipped:** v0.2.0 (12 November 2026) on PyPI as
   `sre-agent-cli`, the hosted demo on Render, and Phases 0–11.
-  Phase 12 is done except the real-model score.
-- **Health on `main` (036dd2c):** 572 tests pass, ruff and mypy
-  clean, evaluate 18 of 18, regression PASS, injection 8 of 8,
-  Tier 3 drills 7 of 7, security probes 10 of 10, 0 unsafe
+  Phase 12 is done: real-model scores, single and repeated,
+  were published on 12 December 2026 (M4.9).
+- **Health measured 12 December 2026** (base `ca0a509`, with
+  the Phase 12 table test): 724 tests pass, 3 skipped, ruff and
+  mypy clean, evaluate 18 of 18, regression PASS, injection 8
+  of 8 plus 2 of 2 model-path cases, Tier 3 drills 7 of 7,
+  security probes 10 of 10, proposal selection 9 of 9, 0 unsafe
   actions.
 - **Unreleased:** eight review PRs (#9–#17, about 60 fixes,
   several of them security fixes) are on `main` but not in any
@@ -152,9 +155,11 @@ of Phases 0–12. It is not the place for new work items.
 
 ### M4: Proof beyond seeded data
 
-- [ ] **M4.1** *(Abraham)* Choose the real-model path: rerun
+- [x] **M4.1** *(Abraham)* Choose the real-model path: rerun
   Gemini on the free tier after the midnight PT reset, or a
-  paid key. Until then the Phase 12 item stays unchecked.
+  paid key. *Settled differently on 12 December 2026: the
+  Amazon Bedrock path (M4.8, M4.9) was used instead, with
+  single and repeated scores in `docs/evaluation.md`.*
 - [x] **M4.2** Make the scoring runner write partial results
   as it goes, so a run that dies (16 November) leaves evidence.
   *Done: `score_backend(..., partial_path=...)` appends one JSON
@@ -168,7 +173,9 @@ of Phases 0–12. It is not the place for new work items.
   `kubernetes_runbooks.py`, tested against a fake API server and
   in the kind job (real scale and rollout restart).*
 - [ ] **M4.5** An Azure Monitor KQL test against a recorded real
-  workspace reply.
+  workspace reply. Sample bodies built from Microsoft's
+  documentation do not count: the reply must come from a real
+  workspace, with anything private removed before it is kept.
 - [x] **M4.6** Start `docs/decisions/` and `docs/postmortems/`,
   which `PLAN.md` Sections 10 and 11 promise and which do not
   exist yet. First decision note: why model proposals always
@@ -202,6 +209,19 @@ of Phases 0–12. It is not the place for new work items.
   `evaluation/bedrock-2026-12-12/`. No model passed every gate.*
   A serverless Lambda harness to rerun it from, with a $10 Bedrock
   budget and kill switch, is in `lab/aws-serverless/` (not run yet).
+- [x] **M4.10** Azure Monitor alert intake: a webhook that reads
+  Azure Monitor's common alert schema, so an Azure alert rule can
+  open, add to and resolve an incident like an Alertmanager alert.
+  *Done: `POST /webhooks/azure-monitor` and
+  `normalize_azure_monitor`, with the same caps, redaction and
+  dedupe as the other webhooks, a 256 KB body cap, and Azure's
+  "Secure Webhook" sign-in: the Microsoft Entra ID token is checked
+  (signature against the tenant's keys, issuer, audience, expiry,
+  app role, calling app), in the commercial cloud or Azure
+  Government, with no token in the webhook address. Tested on
+  sample bodies built from Microsoft's documentation (metric, log
+  search, activity log) and on tokens the tests sign themselves;
+  not yet with an alert or token from a real Azure action group.*
 
 ### M5: Show the work
 

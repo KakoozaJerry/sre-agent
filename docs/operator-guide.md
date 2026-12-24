@@ -101,6 +101,9 @@ It answers `{"status":"ok"}`. The endpoints are:
   `default`), `environment` (default `demo`), `severity`,
   `status` (`firing` or `resolved`), `summary`, `labels` and
   `annotations`.
+- `POST /webhooks/azure-monitor` — one Azure Monitor alert in the
+  common alert schema, as an Azure action group sends it (see
+  "Send Azure Monitor alerts" below).
 - `GET /incidents` — the incidents the server knows, one summary
   each.
 - `GET /incidents/{id}` — one incident in full.
@@ -169,6 +172,162 @@ The same alert sent again is counted as a duplicate on the same
 incident, not a new incident. An alert with `"status":"resolved"`
 for the same service, namespace, environment and alert name
 closes the incident.
+
+### Send Azure Monitor alerts
+
+An Azure Monitor alert rule can open an incident through
+`POST /webhooks/azure-monitor`. The webhook reads Azure's
+**common alert schema** only, the one shape Azure uses for metric,
+log search and activity log alerts alike. A body in any other
+shape is refused with a 422 that says to turn the schema on.
+
+**How Azure signs in.** The webhook takes no token in its
+address. Azure's **Secure Webhook** action signs in to Microsoft
+Entra ID as Azure Monitor's own app ("AzNS AAD Webhook", app ID
+`461e8683-5575-4561-ac7f-899cc907d62a`) and sends the access token
+it gets as `Authorization: Bearer`. The agent checks that token
+before it reads the alert:
+
+- the signature, against your tenant's published signing keys
+  (fetched over https from the Entra ID sign-in host of the cloud
+  you chose, cached for an hour, and fetched again early for a key
+  ID it has not seen, at most every five minutes);
+- the issuer (your tenant, v1 or v2 tokens), the audience (your
+  app registration), the expiry (a minute of clock slack), the
+  tenant ID, the app role `ActionGroupsSecureWebhook`, and that
+  the token was issued to Azure Monitor's app.
+
+A token that fails any check gets a 401, and the reason is logged
+without the token. If the signing keys cannot be fetched, the
+webhook answers 503 (Azure retries it) rather than let anything
+in. A request with no token is refused, even on a server with no
+API token. The `X-SRE-Agent-Token` header still works on this
+webhook too, for your own scripts and tests.
+
+**One-time setup in Azure.** You do this once, as someone who can
+create app registrations in the tenant. Nothing here is a secret:
+no client secret or certificate is made.
+
+1. **Register an app for the agent.** In the Azure portal, open
+   Microsoft Entra ID, then **App registrations**, then **New
+   registration**. Name it (for example `sre-agent-webhook`) and
+   leave the redirect URI empty. Note its **Application (client)
+   ID**, its **Object ID** and your **Directory (tenant) ID**.
+2. **Give it an Application ID URI.** Under **Expose an API**,
+   set the Application ID URI (the default `api://<client-id>`
+   is fine).
+3. **Accept v2.0 tokens** (Microsoft's advice): in the app's
+   **Manifest**, set `accessTokenAcceptedVersion` (or
+   `requestedAccessTokenVersion`) to `2`.
+4. **Add the app role and assign it to Azure Monitor.** Microsoft's
+   documentation for the Secure Webhook action has a PowerShell
+   script that does both: it creates the app role
+   `ActionGroupsSecureWebhook` on your app registration and assigns
+   it to the "AzNS AAD Webhook" service principal (creating that
+   service principal in your tenant if it is missing). Run it with
+   your app's Object ID. Done by hand with Microsoft Graph
+   PowerShell, the assignment is:
+
+   ```powershell
+   Connect-MgGraph -Scopes "Application.ReadWrite.All","AppRoleAssignment.ReadWrite.All"
+   $azns = Get-MgServicePrincipal -Filter "appId eq '461e8683-5575-4561-ac7f-899cc907d62a'"
+   if (-not $azns) { $azns = New-MgServicePrincipal -AppId '461e8683-5575-4561-ac7f-899cc907d62a' }
+   $api  = Get-MgServicePrincipal -Filter "appId eq '<your-client-id>'"
+   $role = $api.AppRoles | Where-Object Value -eq 'ActionGroupsSecureWebhook'
+   New-MgServicePrincipalAppRoleAssignment -ServicePrincipalId $azns.Id `
+     -PrincipalId $azns.Id -ResourceId $api.Id -AppRoleId $role.Id
+   ```
+
+   The role itself is made in the portal under **App roles**,
+   **Create app role**: allowed member types **Applications**,
+   value `ActionGroupsSecureWebhook`.
+5. **Point the action group at the agent.** Open the action group
+   your alert rules use and add an action of type **Secure
+   Webhook** (not plain Webhook). Pick your app registration
+   (the portal asks for its **Object ID**), set the **URI** to your
+   server's address with the path `/webhooks/azure-monitor` (a
+   public `https://` address; Azure cannot reach a server on your
+   laptop), and set **Enable the common alert schema** to Yes.
+   In an ARM or Bicep template this is one `webhookReceivers`
+   entry with `"useAadAuth": true`, `"objectId"`, `"identifierUri"`,
+   `"tenantId"` and `"useCommonAlertSchema": true`.
+6. **If you used a plain Webhook action before,** remove it, so
+   no alert is sent without a sign-in.
+
+**Tell the agent.** Install the extra that checks the tokens and
+set these variables where the server runs:
+
+```bash
+pip install "sre-agent-cli[azure]"
+
+export SRE_AGENT_AZURE_TENANT_ID=<directory-tenant-id>
+# The token's audience: the client ID (v2 tokens) and the
+# Application ID URI (v1 tokens). Comma-separated.
+export SRE_AGENT_AZURE_AUDIENCES=<client-id>,api://<client-id>
+# Azure Government only; the default is the commercial cloud.
+export SRE_AGENT_AZURE_CLOUD=usgovernment
+```
+
+`SRE_AGENT_AZURE_APP_ROLE` and `SRE_AGENT_AZURE_CALLER_APP_ID`
+change the required role and calling app if you need others; most
+setups leave them unset. Setting only the tenant or only the
+audience, or a tenant that is not a GUID, stops the server from
+starting, and so does setting either without the `azure` extra
+installed. With none of these set, the webhook takes only the
+`X-SRE-Agent-Token` header, which an Azure action group cannot
+send.
+
+**What becomes of each field:**
+
+- `alertRule` is the alert name; `alertId` makes the fingerprint.
+  Azure keeps one alert ID from "Fired" to "Resolved", so a
+  repeat is counted as a duplicate and the resolve finds its
+  incident.
+- The target: `service`, `namespace` and `environment` come from
+  the alert's **custom properties** when you set them on the
+  alert rule or action group (for example `service=checkout`,
+  `namespace=shop`, `environment=production`). Otherwise the
+  service is the name of the first resource in `alertTargetIDs`,
+  the namespace its resource group (both lower-cased, because
+  Azure mixes cases), and the environment is `demo`. For a log
+  search alert the target resource is usually the Log Analytics
+  workspace, so set the custom properties if you want the
+  incident pinned to the service itself.
+- Severity: `Sev0` to `Sev4` become `critical`, `error`,
+  `warning`, `info` and `verbose`.
+- `monitorCondition` "Fired" opens or adds to an incident;
+  "Resolved" closes it, exactly like a resolved Alertmanager
+  alert. Activity log alerts never send "Resolved", so close
+  those incidents by hand.
+- The title is the rule's description, or else the rule name and
+  its condition, such as `Percentage CPU GreaterThan 25
+  (observed 31.1)`. From the alert context the agent keeps only
+  the condition, the first log query and its dimensions, and an
+  activity log alert's operation, status, source and level. Links
+  to the portal, the caller and the token claims are dropped.
+
+**Limits.** A body over 256 KB (Azure's own cap for this schema)
+gets a 413, a full incident store a 429 (Azure retries a 429),
+and a malformed body a 422 that names the bad field without
+repeating its value. Like every alert, the text is data: nothing
+in it is run or obeyed.
+
+**Not tested yet:** the webhook has been tested only with sample
+bodies built from Microsoft's documentation
+(`tests/fixtures/azure_monitor/`) and with tokens the tests sign
+themselves, not with an alert or a token from a real Azure action
+group, in either cloud. The container images
+(`requirements.lock`) do not include the `azure` extra yet.
+
+To try a sample body by hand against a local server, send your
+API token in its header:
+
+```bash
+curl -X POST http://localhost:8080/webhooks/azure-monitor \
+  -H 'Content-Type: application/json' \
+  -H "X-SRE-Agent-Token: $SRE_AGENT_API_TOKEN" \
+  -d @tests/fixtures/azure_monitor/metric_alert_fired.json
+```
 
 ## Keep incidents in a database file (optional)
 
@@ -675,7 +834,12 @@ level, which part wrote it, and the message.
   CLI** — the server was started with a token and the request
   did not carry it (or carried a different one). Set
   `SRE_AGENT_API_TOKEN` to the server's token for the CLI, or
-  send the `X-SRE-Agent-Token` header by hand.
+  send the `X-SRE-Agent-Token` header by hand. For Azure Monitor,
+  the server log says why a sign-in was refused (wrong audience,
+  missing app role, and so on); check the action group is a
+  Secure Webhook and step 4 of "Send Azure Monitor alerts". A
+  503 there means the server could not fetch the tenant's signing
+  keys.
 - **HTTP 429 or 422 on a webhook** — an intake cap was hit
   (F-02): too many alerts in one payload, oversize labels or
   annotations, a full evidence record, or a full incident store.
