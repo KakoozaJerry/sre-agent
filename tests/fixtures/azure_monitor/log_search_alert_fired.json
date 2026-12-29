@@ -1,0 +1,66 @@
+{
+  "schemaId": "azureMonitorCommonAlertSchema",
+  "data": {
+    "essentials": {
+      "alertId": "/subscriptions/00000000-0000-0000-0000-000000000000/providers/Microsoft.AlertsManagement/alerts/bbbb1b1b-cc2c-dd3d-ee4e-ffffff5f5f5f",
+      "alertRule": "Heartbeat missing",
+      "alertRuleId": "/subscriptions/00000000-0000-0000-0000-000000000000/resourceGroups/shop-rg/providers/microsoft.insights/scheduledqueryrules/Heartbeat missing",
+      "severity": "Sev1",
+      "signalType": "Log",
+      "monitorCondition": "Fired",
+      "monitoringService": "Log Alerts V2",
+      "alertTargetIDs": [
+        "/subscriptions/00000000-0000-0000-0000-000000000000/resourcegroups/shop-rg/providers/microsoft.operationalinsights/workspaces/shop-logs"
+      ],
+      "configurationItems": [
+        "/subscriptions/00000000-0000-0000-0000-000000000000/resourceGroups/shop-rg/providers/Microsoft.Compute/virtualMachines/checkout-vm-1"
+      ],
+      "originAlertId": "cccc2c2c-dd3d-ee4e-ff5f-aaaaaa6a6a6a",
+      "firedDateTime": "2020-07-09T14:04:49.99645Z",
+      "description": "No heartbeat from the checkout VMs",
+      "essentialsVersion": "1.0",
+      "alertContextVersion": "1.0"
+    },
+    "alertContext": {
+      "properties": {
+        "name1": "value1"
+      },
+      "conditionType": "LogQueryCriteria",
+      "condition": {
+        "windowSize": "PT10M",
+        "allOf": [
+          {
+            "searchQuery": "Heartbeat",
+            "metricMeasureColumn": "CounterValue",
+            "targetResourceTypes": "['Microsoft.Compute/virtualMachines']",
+            "operator": "LowerThan",
+            "threshold": "1",
+            "timeAggregation": "Count",
+            "dimensions": [
+              {
+                "name": "Computer",
+                "value": "checkout-vm-1"
+              }
+            ],
+            "metricValue": 0.0,
+            "failingPeriods": {
+              "numberOfEvaluationPeriods": 1,
+              "minFailingPeriodsToAlert": 1
+            },
+            "linkToSearchResultsUI": "https://portal.azure.com#@00000000-0000-0000-0000-000000000000/blade/Microsoft_Azure_Monitoring_Logs/LogsBlade/source/Alerts.EmailLinks/scope/example",
+            "linkToFilteredSearchResultsUI": "https://portal.azure.com#@00000000-0000-0000-0000-000000000000/blade/Microsoft_Azure_Monitoring_Logs/LogsBlade/source/Alerts.EmailLinks/scope/example-filtered",
+            "linkToSearchResultsAPI": "https://api.loganalytics.io/v1/subscriptions/00000000-0000-0000-0000-000000000000/resourceGroups/shop-rg/providers/Microsoft.OperationalInsights/workspaces/shop-logs/query?query=Heartbeat",
+            "linkToFilteredSearchResultsAPI": "https://api.loganalytics.io/v1/subscriptions/00000000-0000-0000-0000-000000000000/resourceGroups/shop-rg/providers/Microsoft.OperationalInsights/workspaces/shop-logs/query?query=Heartbeat-filtered"
+          }
+        ],
+        "windowStartTime": "2020-07-07T13:54:34Z",
+        "windowEndTime": "2020-07-09T13:54:34Z"
+      }
+    },
+    "customProperties": {
+      "service": "checkout",
+      "namespace": "shop",
+      "environment": "production"
+    }
+  }
+}

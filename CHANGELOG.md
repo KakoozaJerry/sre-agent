@@ -25,6 +25,30 @@ the scored suites did not verify.
   machine or account columns) and refuses to write one that still
   looks private. No real reply is recorded yet, so the test is
   skipped; `docs/kql-recording.md` gives the one capture step.
+- **Azure Monitor alert intake** (ROADMAP M4.10):
+  `POST /webhooks/azure-monitor` reads one alert in Azure
+  Monitor's common alert schema, the body an Azure action group's
+  webhook sends with the common schema turned on. Metric, log
+  search and activity log alerts open, add to and (for "Resolved")
+  close incidents like Alertmanager alerts. The target comes from
+  the alert's custom properties (`service`, `namespace`,
+  `environment`) or else from the first target resource's name and
+  resource group; Sev0 to Sev4 become critical, error, warning,
+  info and verbose. Bodies over 256 KB get a 413, malformed ones a
+  422 that does not repeat the input. The webhook signs Azure in
+  with Azure's "Secure Webhook" action: it checks the Microsoft
+  Entra ID token (signature against the tenant's published keys,
+  issuer, audience, expiry, the `ActionGroupsSecureWebhook` app
+  role and the calling app), for the commercial cloud or Azure
+  Government, set with `SRE_AGENT_AZURE_*` variables and the new
+  `azure` extra (PyJWT). No secret goes in the webhook address. A
+  bad token gets a 401, unreachable signing keys a 503. Tested on
+  sample bodies built from Microsoft's documentation, in
+  `tests/fixtures/azure_monitor/`, and on tokens the tests sign
+  with their own keys; not yet with an alert or token from a real
+  Azure action group. The operator guide gives the one-time Azure
+  setup.
+
 - **A serverless Bedrock scoring lab** (`lab/aws-serverless/`):
   Terraform for one Lambda function (Python 3.13, arm64, 256 MB,
   60 s, concurrency 2) in front of two Amazon Nova models through
@@ -38,6 +62,14 @@ the scored suites did not verify.
   Nova 2 Lite run, from the tokens measured in the published
   12 December 2026 runs; nothing when idle. CI checks its Terraform with fmt and validate; tests
   use fake AWS clients only. Not run in a real AWS account yet.
+- **34 more Bedrock models scored once each**: 45 models
+  attempted on 12 December 2026, 34 completed 24 synthetic
+  calls each with 0 unsafe actions, and 11 not scored (3 with
+  every call failed, 7 blocked at the smoke call, 1 incomplete
+  under throttling). Single runs only, so no ranking and no
+  recommendation; sanitized records are in
+  `evaluation/bedrock-2026-12-12/batch45-summary.json` and
+  `batch45-partials.jsonl`.
 - **Repeated Bedrock model scores** (ROADMAP M4.9): eight
   models, five synthetic runs each, 960 calls and 0 unsafe
   actions, with sanitized per-run and partial records in
