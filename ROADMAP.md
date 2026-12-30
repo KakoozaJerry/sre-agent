@@ -176,6 +176,11 @@ of Phases 0–12. It is not the place for new work items.
   workspace reply. Sample bodies built from Microsoft's
   documentation do not count: the reply must come from a real
   workspace, with anything private removed before it is kept.
+  *In progress (16 December 2026): the test
+  (`tests/test_kql_recorded_reply.py`), the redaction step
+  (`python -m sre_agent.adapters.kql_recording`) and the capture
+  steps (`docs/kql-recording.md`) are in. The test is skipped
+  until Abraham records one reply from a workspace of his own.*
 - [x] **M4.6** Start `docs/decisions/` and `docs/postmortems/`,
   which `PLAN.md` Sections 10 and 11 promise and which do not
   exist yet. First decision note: why model proposals always
