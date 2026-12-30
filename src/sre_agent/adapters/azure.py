@@ -132,7 +132,23 @@ class InMemoryAzureBackend:
 
     def fetch(self, query: str) -> tuple[list[str], list[dict[str, str]]]:
         columns = list(self._rows[0]) if self._rows else []
-        return columns, [dict(r) for r in self._rows]
+        where_match = re.search(r"\|\s*where\s+([^|]*)", query)
+        clauses: list[tuple[str, str]] = (
+            re.findall(r"(\w+)\s*==\s*'([^']*)'", where_match.group(1))
+            if where_match is not None
+            else []
+        )
+        if not clauses:
+            return columns, [dict(r) for r in self._rows]
+        rows = [
+            dict(row)
+            for row in self._rows
+            if all(
+                column in row and str(row[column]) == value
+                for column, value in clauses
+            )
+        ]
+        return columns, rows
 
 
 class AzureLogAnalyticsBackend:
