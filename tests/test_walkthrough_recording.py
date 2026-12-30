@@ -44,6 +44,7 @@ def test_cast_shows_the_four_walkthrough_stages() -> None:
         "Most likely: A call that checkout depends on is timing out",
         "Evidence (8 record(s)):",
         "require_approval",
+        "X-SRE-Agent-Approver-Token",
         "Restarted checkout: restarts now 1, failing state cleared.",
         "mitigating",
         "resolved: true",
@@ -83,5 +84,7 @@ def test_generator_runs_the_real_walkthrough_and_checks_its_values() -> None:
         'approval["incident_status"] == "mitigating"',
         'closed["resolved"] is True',
         "60.0 <= rec.duration <= 90.0",
+        "SRE_AGENT_APPROVER_TOKENS",
+        "X-SRE-Agent-Approver-Token",
     ):
         assert needle in source, f"generator is missing its check: {needle}"
