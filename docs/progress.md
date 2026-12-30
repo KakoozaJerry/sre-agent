@@ -4,6 +4,12 @@ What has been built, what changed, and what is next. Newest first. Kept delibera
 
 > **Folded on 12 December 2026.** About 515 hourly verification and bookkeeping entries (no code change in them) are folded below to one line per day, because this file had grown past 1.2 MB. Every original entry is kept in the git history: [docs/progress.md at 8a82e3c](https://github.com/KakoozaJerry/sre-agent/blob/8a82e3c6cf048d13551eff0d1b3808c312087fcf/docs/progress.md). New work is tracked in [ROADMAP.md](../ROADMAP.md), and each pull request body is its own record.
 
+## 30 December 2026 — the Azure demo backend filters on its query again (finding B4, restored)
+
+- The in-memory Azure backend learned to filter its rows on the query's `where` clauses in the B4 change (pull request #37). The very next change, P4 (pull request #38), was built from code written before B4 landed, and its copy of `azure.py` quietly put the old unfiltered `fetch` back — so on `main` the backend returned every row whatever the query asked, and B4's own test failed.
+- The filter is restored, word for word as B4 had it, on top of P4's import change, which stays. Nothing else changes.
+- The lesson is now written here so it is not lost: when two changes touch the same file at the same time, the second one must be rebuilt on top of the first before it lands, and the full test suite must run on the merged result — a green run on each branch alone did not catch this.
+
 ## 30 December 2026 — one copy of the text-bounding helper, not two (finding P4)
 
 - The small helper that cuts a piece of text to a fixed length existed twice: once in `tools.py` and once in the adapters' `_common.py`, word for word the same. Two copies of one helper can drift apart quietly, so now there is one: the adapters import it from `tools.py`, and `_common.py` only re-exports it, so any existing import from the old place keeps working.
