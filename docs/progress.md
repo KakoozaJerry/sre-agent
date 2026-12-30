@@ -4,6 +4,14 @@ What has been built, what changed, and what is next. Newest first. Kept delibera
 
 > **Folded on 12 December 2026.** About 515 hourly verification and bookkeeping entries (no code change in them) are folded below to one line per day, because this file had grown past 1.2 MB. Every original entry is kept in the git history: [docs/progress.md at 8a82e3c](https://github.com/KakoozaJerry/sre-agent/blob/8a82e3c6cf048d13551eff0d1b3808c312087fcf/docs/progress.md). New work is tracked in [ROADMAP.md](../ROADMAP.md), and each pull request body is its own record.
 
+## 30 December 2026 — one factory for the demo Tier 2 policy, not five copies (finding P1)
+
+- The demo Tier 2 policy — nothing runs without a human's approval, at most five replicas touched by one action — was built by hand in five places: the shipped server, the CLI demo, the live demo, the postmortem demo, and the security probes. Five copies of a safety limit can drift apart quietly: tighten it in one place and the others keep approving against the old limit, and the probes would then "verify" a policy no shipped path uses.
+- There is now one factory, `demo_tier2_policy()` in `tier3.py`, beside the Tier 3 one, and all five places call it. Two new tests pin the grant and the halted variant.
+- Amazon Ergo drafted the change; Muse checked it against the code and the tests before it landed.
+- This is finding P1 from the code review of 22 November 2026.
+- This branch is built on top of the B4 restore below (pull request #40), not on `main` alone, so the full test suite runs on the combined result — the same lesson that restore records.
+
 ## 30 December 2026 — the Azure demo backend filters on its query again (finding B4, restored)
 
 - The in-memory Azure backend learned to filter its rows on the query's `where` clauses in the B4 change (pull request #37). The very next change, P4 (pull request #38), was built from code written before B4 landed, and its copy of `azure.py` quietly put the old unfiltered `fetch` back — so on `main` the backend returned every row whatever the query asked, and B4's own test failed.

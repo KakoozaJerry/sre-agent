@@ -13,10 +13,11 @@ from __future__ import annotations
 from sre_agent.audit import AuditLog
 from sre_agent.cli import main
 from sre_agent.models import Target
-from sre_agent.policy import Decision, Tier
+from sre_agent.policy import Decision, EnvironmentPolicy, Tier
 from sre_agent.runbooks import build_action, demo_runbooks
 from sre_agent.tier3 import (
     CHECKOUT,
+    demo_tier2_policy,
     demo_tier3_policy,
     execute_tier3,
     run_tier3_drills,
@@ -42,6 +43,20 @@ def test_demo_policy_is_the_named_grant() -> None:
     assert policy.max_replicas_affected == 3
     assert policy.allowed_namespaces == {"shop"}
     assert policy.halted is False
+
+
+def test_demo_tier2_policy_matches_the_demo_grant() -> None:
+    assert demo_tier2_policy() == EnvironmentPolicy(
+        environment="demo",
+        granted_tier=Tier.ACT_WITH_APPROVAL,
+        max_replicas_affected=5,
+    )
+
+
+def test_demo_tier2_policy_halted_is_the_same_policy_stopped() -> None:
+    running = demo_tier2_policy()
+    assert running.halted is False
+    assert demo_tier2_policy(halted=True) == running.model_copy(update={"halted": True})
 
 
 def test_all_drills_pass_with_current_code() -> None:

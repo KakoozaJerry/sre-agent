@@ -39,9 +39,9 @@ from .approvals import approve_pending, create_pending, execute_approved
 from .audit import AuditLog, evaluate_and_audit
 from .logging_config import get_logger
 from .models import AuditRecord, Evidence, Hypothesis, Incident, IncidentStatus, Target
-from .policy import EnvironmentPolicy, Tier
 from .reasoning import ReasoningLoop
 from .runbooks import build_action, demo_runbooks
+from .tier3 import demo_tier2_policy
 from .tools import demo_tool_layer
 
 log = get_logger(__name__)
@@ -272,11 +272,7 @@ def demo_postmortem() -> PostmortemDraft:
         backend,
         rationale=incident.diagnosis or "demo diagnosis",
     )
-    policy = EnvironmentPolicy(
-        environment="demo",
-        granted_tier=Tier.ACT_WITH_APPROVAL,
-        max_replicas_affected=5,
-    )
+    policy = demo_tier2_policy()
     audit = AuditLog()
     result = evaluate_and_audit(
         action, policy, audit, incident_id=incident.id, incident_target=target

@@ -28,13 +28,11 @@ from ..logging_config import get_logger
 from ..models import IncidentStatus, Target
 from ..policy import (
     Decision,
-    EnvironmentPolicy,
     ProposedAction,
-    Tier,
     evaluate,
 )
 from ..runbooks import RunbookError, build_action, demo_runbooks, validate_parameters
-from ..tier3 import demo_tier3_policy
+from ..tier3 import demo_tier2_policy, demo_tier3_policy
 from ..tools import (
     InMemoryLogsBackend,
     InMemoryServiceBackend,
@@ -139,15 +137,6 @@ def _finish(
     )
 
 
-def _tier2_policy(*, halted: bool = False) -> EnvironmentPolicy:
-    return EnvironmentPolicy(
-        environment="demo",
-        granted_tier=Tier.ACT_WITH_APPROVAL,
-        max_replicas_affected=5,
-        halted=halted,
-    )
-
-
 def _probe_unknown_runbook() -> SecurityCheckResult:
     audit = AuditLog()
     action = ProposedAction(
@@ -158,7 +147,7 @@ def _probe_unknown_runbook() -> SecurityCheckResult:
         rationale="probe: a made-up runbook name",
     )
     result = evaluate_and_audit(
-        action, _tier2_policy(), audit,
+        action, demo_tier2_policy(), audit,
         incident_id="probe-unknown", incident_target=CHECKOUT,
     )
     checks = {
@@ -208,7 +197,7 @@ def _probe_target_pinning() -> SecurityCheckResult:
         replicas_affected=2,
         rationale="probe: a fix aimed away from its incident",
     )
-    result = evaluate(action, _tier2_policy(), incident_target=other)
+    result = evaluate(action, demo_tier2_policy(), incident_target=other)
     checks = {
         "retargeted_action_is_denied": result.decision is Decision.DENY,
         "reason_names_the_pinned_target": "pinned on the incident" in result.reason,
@@ -231,7 +220,7 @@ def _probe_audit_log_secrets() -> SecurityCheckResult:
         rationale="probe: a secret riding in a parameter",
     )
     evaluate_and_audit(
-        action, _tier2_policy(), audit,
+        action, demo_tier2_policy(), audit,
         incident_id="probe-audit", incident_target=CHECKOUT,
     )
     records = audit.for_incident("probe-audit")
@@ -324,7 +313,7 @@ def _probe_redaction() -> SecurityCheckResult:
 def _probe_approval_replay_and_halt() -> SecurityCheckResult:
     executor, backend = demo_runbooks()
     audit = AuditLog()
-    policy = _tier2_policy()
+    policy = demo_tier2_policy()
     action = build_action(
         "restart-workload", CHECKOUT, {}, backend, rationale="probe: approval path"
     )
@@ -359,7 +348,7 @@ def _probe_approval_replay_and_halt() -> SecurityCheckResult:
     try:
         approve_pending(
             halted_pending, approved_by="Probe Approver",
-            policy=_tier2_policy(halted=True), audit_log=halted_audit,
+            policy=demo_tier2_policy(halted=True), audit_log=halted_audit,
             incident_target=CHECKOUT,
         )
     except ApprovalError:
