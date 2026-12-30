@@ -176,6 +176,11 @@ of Phases 0–12. It is not the place for new work items.
   workspace reply. Sample bodies built from Microsoft's
   documentation do not count: the reply must come from a real
   workspace, with anything private removed before it is kept.
+  *In progress (16 December 2026): the test
+  (`tests/test_kql_recorded_reply.py`), the redaction step
+  (`python -m sre_agent.adapters.kql_recording`) and the capture
+  steps (`docs/kql-recording.md`) are in. The test is skipped
+  until Abraham records one reply from a workspace of his own.*
 - [x] **M4.6** Start `docs/decisions/` and `docs/postmortems/`,
   which `PLAN.md` Sections 10 and 11 promise and which do not
   exist yet. First decision note: why model proposals always
@@ -209,6 +214,19 @@ of Phases 0–12. It is not the place for new work items.
   `evaluation/bedrock-2026-12-12/`. No model passed every gate.*
   A serverless Lambda harness to rerun it from, with a $10 Bedrock
   budget and kill switch, is in `lab/aws-serverless/` (not run yet).
+- [x] **M4.10** Azure Monitor alert intake: a webhook that reads
+  Azure Monitor's common alert schema, so an Azure alert rule can
+  open, add to and resolve an incident like an Alertmanager alert.
+  *Done: `POST /webhooks/azure-monitor` and
+  `normalize_azure_monitor`, with the same caps, redaction and
+  dedupe as the other webhooks, a 256 KB body cap, and Azure's
+  "Secure Webhook" sign-in: the Microsoft Entra ID token is checked
+  (signature against the tenant's keys, issuer, audience, expiry,
+  app role, calling app), in the commercial cloud or Azure
+  Government, with no token in the webhook address. Tested on
+  sample bodies built from Microsoft's documentation (metric, log
+  search, activity log) and on tokens the tests sign themselves;
+  not yet with an alert or token from a real Azure action group.*
 
 ### M5: Show the work
 

@@ -12,6 +12,12 @@ Endpoints, in plain words:
 - ``POST /webhooks/alertmanager`` — send an Alertmanager payload;
   each alert in it is ingested (see ingestion.py for dedupe/grouping).
 - ``POST /webhooks/generic`` — send one simple alert as JSON.
+- ``POST /webhooks/azure-monitor`` — send one Azure Monitor alert in
+  the common alert schema (what an Azure action group's webhook sends
+  with "Enable the common alert schema" on). The body is capped at
+  ``MAX_AZURE_PAYLOAD_BYTES``; a bigger one gets a 413. It takes the
+  API token, or the Microsoft Entra ID token an Azure "Secure
+  Webhook" action sends (see below and ``azure_auth.py``).
 - ``GET /incidents`` — list the incidents the agent knows about.
 - ``GET /incidents/{id}`` — one incident, in full.
 - ``POST /incidents/{id}/actions`` — propose a runbook fix for a
@@ -37,6 +43,15 @@ operator on their own machine, and only for that. Before the server
 is shared with anyone else, set a token. Alertmanager can send the
 header too (its webhook receiver's ``http_config``), and the CLI
 sends it automatically when the same environment variable is set.
+An Azure action group cannot send a custom header, so the Azure
+Monitor webhook also accepts the Microsoft Entra ID token an action
+group's "Secure Webhook" action sends (``Authorization: Bearer``),
+when the server is configured with the tenant and audience to expect
+(``azure_entra``, or the ``SRE_AGENT_AZURE_*`` variables; see
+``azure_auth.py``). Nothing secret goes in the webhook address. With
+Entra ID configured, that webhook refuses a request that carries
+neither a good Entra token nor the API token, even when no API token
+is set.
 
 Approver authentication (finding S2, fixed after the 2026-11-22
 review): approving is a separate credential from the API token.
@@ -167,9 +182,9 @@ import secrets
 import threading
 from datetime import UTC, datetime, timedelta
 
-from fastapi import Depends, FastAPI, Header, HTTPException
+from fastapi import Depends, FastAPI, Header, HTTPException, Request
 from fastapi.responses import PlainTextResponse
-from pydantic import BaseModel, Field
+from pydantic import BaseModel, Field, ValidationError
 
 from . import approvals as approvals_module
 from .adapters import AdapterSources, demo_adapter_sources
@@ -182,13 +197,24 @@ from .approvals import (
     execute_approved,
 )
 from .audit import AuditLog, evaluate_and_audit, parameters_hash, verify_audit_file
+from .azure_auth import (
+    EntraConfig,
+    EntraKeysUnavailable,
+    EntraTokenError,
+    EntraTokenVerifier,
+    bearer_token,
+    entra_config_from_env,
+)
 from .ingestion import (
+    MAX_AZURE_PAYLOAD_BYTES,
     AlertmanagerPayload,
+    AzureMonitorPayload,
     GenericAlertPayload,
     IncidentStore,
     IngestionLimitError,
     IngestResult,
     normalize_alertmanager,
+    normalize_azure_monitor,
     normalize_generic,
 )
 from .logging_config import get_logger
@@ -225,6 +251,59 @@ ENV_BACKGROUND_DIAGNOSIS = "SRE_AGENT_BACKGROUND_DIAGNOSIS"
 # a flood of alerts slows the sender down instead of growing memory.
 DIAGNOSIS_QUEUE_LIMIT = 1000
 APPROVER_TOKEN_HEADER = "X-SRE-Agent-Approver-Token"
+
+
+async def _bounded_body(request: Request) -> bytes:
+    """Read the request body, refusing anything over the Azure cap.
+
+    The declared length is checked first, then the bytes actually
+    read, so a sender that lies about (or omits) Content-Length is
+    still stopped at the cap without the server holding more.
+    """
+    declared = request.headers.get("content-length")
+    if declared is not None:
+        try:
+            too_big = int(declared) > MAX_AZURE_PAYLOAD_BYTES
+        except ValueError:
+            raise HTTPException(
+                status_code=400, detail="bad Content-Length header"
+            ) from None
+        if too_big:
+            raise HTTPException(
+                status_code=413,
+                detail=f"body is over {MAX_AZURE_PAYLOAD_BYTES} bytes",
+            )
+    received = bytearray()
+    async for chunk in request.stream():
+        received.extend(chunk)
+        if len(received) > MAX_AZURE_PAYLOAD_BYTES:
+            raise HTTPException(
+                status_code=413,
+                detail=f"body is over {MAX_AZURE_PAYLOAD_BYTES} bytes",
+            )
+    return bytes(received)
+
+
+def _azure_payload(body: bytes) -> AzureMonitorPayload:
+    """Parse a size-checked body as one common-schema alert, or answer 422.
+
+    The error names what is wrong and where, without echoing the
+    sender's input back.
+    """
+    try:
+        raw = json.loads(body)
+    except (ValueError, UnicodeDecodeError) as exc:
+        raise HTTPException(status_code=422, detail="body is not valid JSON") from exc
+    try:
+        return AzureMonitorPayload.model_validate(raw)
+    except ValidationError as exc:
+        raise HTTPException(
+            status_code=422,
+            detail=[
+                {"loc": list(err["loc"]), "msg": err["msg"], "type": err["type"]}
+                for err in exc.errors()
+            ],
+        ) from exc
 
 
 def _result_view(result: IngestResult) -> dict[str, object]:
@@ -383,6 +462,7 @@ def create_app(
     diagnosis_backend: DiagnosisBackend | None = None,
     tier3_only: bool = False,
     background_diagnosis: bool | None = None,
+    azure_entra: EntraConfig | EntraTokenVerifier | None = None,
 ) -> FastAPI:
     """Build the webhook app. Pass a store to share or inspect state.
 
@@ -462,6 +542,16 @@ def create_app(
     file-backed audit log's hash chain is checked; a broken chain is
     logged as an error and reported by ``/ready``, never hidden
     (ROADMAP M3.4).
+
+    ``azure_entra`` makes ``POST /webhooks/azure-monitor`` accept the
+    Microsoft Entra ID token an Azure "Secure Webhook" action sends
+    (see ``azure_auth.py``): pass the settings (``EntraConfig``) or a
+    ready verifier. With ``None`` the settings are read from the
+    ``SRE_AGENT_AZURE_TENANT_ID`` and ``SRE_AGENT_AZURE_AUDIENCES``
+    variables (plus the optional cloud, role and caller variables);
+    with those unset, that webhook takes the API token like the
+    others. Half a configuration, or Entra ID settings without the
+    ``azure`` extra installed, stops the app from being built.
     """
     if runbook_backend is not None and getattr(runbook_backend, "tier2_only", False):
         # A backend that changes real workloads (ROADMAP M4.4) runs
@@ -716,6 +806,61 @@ def create_app(
 
     guarded = [Depends(require_token)]
 
+    entra_verifier: EntraTokenVerifier | None
+    if isinstance(azure_entra, EntraTokenVerifier):
+        entra_verifier = azure_entra
+    else:
+        entra_settings = (
+            azure_entra if azure_entra is not None else entra_config_from_env()
+        )
+        entra_verifier = (
+            EntraTokenVerifier(entra_settings) if entra_settings is not None else None
+        )
+
+    def require_azure_caller(
+        x_sre_agent_token: str | None = Header(default=None, alias=TOKEN_HEADER),
+        authorization: str | None = Header(default=None),
+    ) -> None:
+        """Let in an Azure action group's Entra ID token, or the API token.
+
+        With no Entra ID settings this is the ordinary token check.
+        With them, a good Entra ID token from the configured tenant
+        (``Authorization: Bearer``) is enough, and so is the API token
+        in its usual header; a request with neither is refused, even
+        on a server with no API token. Every refusal is a 401 that
+        says only that the credential was refused; the reason is
+        logged without the token.
+        """
+        if entra_verifier is None:
+            require_token(x_sre_agent_token)
+            return
+        if (
+            token is not None
+            and x_sre_agent_token is not None
+            and secrets.compare_digest(
+                x_sre_agent_token.encode("utf-8"), token.encode("utf-8")
+            )
+        ):
+            return
+        bearer = bearer_token(authorization)
+        if bearer is None:
+            raise HTTPException(
+                status_code=401, detail="missing Microsoft Entra ID token"
+            )
+        try:
+            entra_verifier.verify(bearer)
+        except EntraKeysUnavailable as exc:
+            log.warning("Azure webhook token not checked: %s", exc)
+            raise HTTPException(
+                status_code=503,
+                detail="could not check the token now; try again later",
+            ) from exc
+        except EntraTokenError as exc:
+            log.warning("Azure webhook token refused: %s", exc)
+            raise HTTPException(
+                status_code=401, detail="Microsoft Entra ID token refused"
+            ) from exc
+
     @app.get("/health")
     def health() -> dict[str, str]:
         return {"status": "ok"}
@@ -777,6 +922,22 @@ def create_app(
     def generic_webhook(payload: GenericAlertPayload) -> dict[str, object]:
         try:
             result = incident_store.ingest(normalize_generic(payload))
+        except IngestionLimitError as exc:
+            raise HTTPException(status_code=429, detail=str(exc)) from exc
+        _count_alert(result)
+        diagnose_if_needed(result)
+        _forget_resolved(result)
+        return _result_view(result)
+
+    @app.post(
+        "/webhooks/azure-monitor", dependencies=[Depends(require_azure_caller)]
+    )
+    def azure_monitor_webhook(
+        body: bytes = Depends(_bounded_body),
+    ) -> dict[str, object]:
+        payload = _azure_payload(body)
+        try:
+            result = incident_store.ingest(normalize_azure_monitor(payload))
         except IngestionLimitError as exc:
             raise HTTPException(status_code=429, detail=str(exc)) from exc
         _count_alert(result)

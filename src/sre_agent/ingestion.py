@@ -1,11 +1,16 @@
 """Alert ingestion: turn webhook payloads into incidents.
 
-Two webhook shapes are understood:
+Three webhook shapes are understood:
 
 - **Alertmanager.** The payload Prometheus Alertmanager sends: a list of
   alerts with labels, annotations, a start time and a fingerprint.
 - **Generic.** One simple alert as a small JSON object, for tools that
   do not speak Alertmanager's shape.
+- **Azure Monitor.** One alert in Azure Monitor's common alert schema
+  (``schemaId`` ``azureMonitorCommonAlertSchema``), the body an Azure
+  action group's webhook sends when "Enable the common alert schema"
+  is on. Metric, log search and activity log alerts all arrive in it;
+  see :func:`normalize_azure_monitor` for how each field is used.
 
 What happens to an alert, in plain words:
 
@@ -44,7 +49,7 @@ import hashlib
 import json
 import threading
 from datetime import datetime
-from typing import TYPE_CHECKING
+from typing import TYPE_CHECKING, Any
 
 from pydantic import BaseModel, Field, field_validator
 
@@ -69,6 +74,27 @@ MAX_SHORT_TEXT_LENGTH = 200
 MAX_SUMMARY_LENGTH = 1000
 MAX_INCIDENTS = 1000
 MAX_EVIDENCE_PER_INCIDENT = 200
+
+# Azure Monitor intake limits. Azure itself caps a common-schema
+# alert at 256 KB, so a bigger body is not one Azure sent.
+MAX_AZURE_PAYLOAD_BYTES = 256 * 1024
+MAX_AZURE_RESOURCE_ID_LENGTH = 1000
+MAX_AZURE_RESOURCE_IDS = 50
+# How much of an alert's condition is kept as annotations: the
+# first few criteria and dimensions, each line length-capped.
+MAX_AZURE_CRITERIA_KEPT = 5
+MAX_AZURE_DIMENSIONS_KEPT = 10
+
+AZURE_COMMON_SCHEMA_ID = "azureMonitorCommonAlertSchema"
+# Azure's five severities and the words the rest of the agent uses.
+AZURE_SEVERITIES = {
+    "Sev0": "critical",
+    "Sev1": "error",
+    "Sev2": "warning",
+    "Sev3": "info",
+    "Sev4": "verbose",
+}
+AZURE_MONITOR_CONDITIONS = {"Fired": FIRING, "Resolved": RESOLVED}
 
 
 class IngestionLimitError(Exception):
@@ -98,7 +124,7 @@ class IncomingAlert(BaseModel):
     target: Target
     severity: str = "unknown"
     status: str = FIRING
-    source: str  # "alertmanager" or "generic"
+    source: str  # "alertmanager", "generic" or "azure-monitor"
     labels: dict[str, str] = Field(default_factory=dict)
     annotations: dict[str, str] = Field(default_factory=dict)
     starts_at: datetime | None = None
@@ -170,6 +196,127 @@ class GenericAlertPayload(BaseModel):
     @classmethod
     def _metadata_is_bounded(cls, v: dict[str, str]) -> dict[str, str]:
         return _check_metadata(v)
+
+
+def _truncate(text: str, limit: int) -> str:
+    """Shorten *text* to at most *limit* characters."""
+    return text if len(text) <= limit else text[: limit - 3] + "..."
+
+
+class AzureEssentials(BaseModel):
+    """The ``data.essentials`` block every common-schema alert carries.
+
+    Field names follow Microsoft's documented schema. Fields the
+    agent does not use are ignored. The fields it does use are
+    bounded: an identifier or list that is too long is refused,
+    and the rule's free-text description is shortened, so a real
+    alert with a long description is still accepted.
+    """
+
+    model_config = {"populate_by_name": True}
+
+    alert_id: str = Field(
+        alias="alertId", min_length=1, max_length=MAX_AZURE_RESOURCE_ID_LENGTH
+    )
+    alert_rule: str = Field(
+        alias="alertRule", min_length=1, max_length=MAX_SHORT_TEXT_LENGTH
+    )
+    severity: str = Field(max_length=MAX_SHORT_TEXT_LENGTH)
+    signal_type: str | None = Field(
+        default=None, alias="signalType", max_length=MAX_SHORT_TEXT_LENGTH
+    )
+    monitor_condition: str = Field(
+        alias="monitorCondition", max_length=MAX_SHORT_TEXT_LENGTH
+    )
+    monitoring_service: str | None = Field(
+        default=None, alias="monitoringService", max_length=MAX_SHORT_TEXT_LENGTH
+    )
+    alert_target_ids: list[str] | None = Field(
+        default=None, alias="alertTargetIDs", max_length=MAX_AZURE_RESOURCE_IDS
+    )
+    configuration_items: list[str] | None = Field(
+        default=None, alias="configurationItems", max_length=MAX_AZURE_RESOURCE_IDS
+    )
+    target_resource_type: str | None = Field(
+        default=None, alias="targetResourceType", max_length=MAX_SHORT_TEXT_LENGTH
+    )
+    target_resource_group: str | None = Field(
+        default=None, alias="targetResourceGroup", max_length=MAX_SHORT_TEXT_LENGTH
+    )
+    fired_date_time: datetime | None = Field(default=None, alias="firedDateTime")
+    description: str | None = None
+
+    @field_validator("severity")
+    @classmethod
+    def _known_severity(cls, v: str) -> str:
+        if v not in AZURE_SEVERITIES:
+            raise ValueError(
+                "severity must be one of " + ", ".join(AZURE_SEVERITIES)
+            )
+        return v
+
+    @field_validator("monitor_condition")
+    @classmethod
+    def _known_condition(cls, v: str) -> str:
+        if v not in AZURE_MONITOR_CONDITIONS:
+            raise ValueError("monitorCondition must be Fired or Resolved")
+        return v
+
+    @field_validator("alert_target_ids", "configuration_items")
+    @classmethod
+    def _ids_are_bounded(cls, v: list[str] | None) -> list[str] | None:
+        for item in v or []:
+            if len(item) > MAX_AZURE_RESOURCE_ID_LENGTH:
+                raise ValueError("a resource ID is too long")
+        return v
+
+    @field_validator("description")
+    @classmethod
+    def _description_is_shortened(cls, v: str | None) -> str | None:
+        return None if v is None else _truncate(v, MAX_SUMMARY_LENGTH)
+
+
+class AzureAlertData(BaseModel):
+    """The ``data`` block: essentials, the alert context, custom properties."""
+
+    model_config = {"populate_by_name": True}
+
+    essentials: AzureEssentials
+    # Its shape depends on the kind of alert (metric, log search,
+    # activity log, ...). It is read field by field, defensively, in
+    # normalize_azure_monitor; the whole body is already size-capped.
+    alert_context: dict[str, Any] | None = Field(default=None, alias="alertContext")
+    # Key/value pairs the operator set on the alert rule or action
+    # group. They may name the agent's target (see the docs).
+    custom_properties: dict[str, str] | None = Field(
+        default=None, alias="customProperties"
+    )
+
+    @field_validator("custom_properties")
+    @classmethod
+    def _custom_properties_are_bounded(
+        cls, v: dict[str, str] | None
+    ) -> dict[str, str] | None:
+        return None if v is None else _check_metadata(v)
+
+
+class AzureMonitorPayload(BaseModel):
+    """The webhook body an Azure action group sends in the common schema."""
+
+    model_config = {"populate_by_name": True}
+
+    schema_id: str = Field(alias="schemaId", max_length=MAX_SHORT_TEXT_LENGTH)
+    data: AzureAlertData
+
+    @field_validator("schema_id")
+    @classmethod
+    def _is_common_schema(cls, v: str) -> str:
+        if v != AZURE_COMMON_SCHEMA_ID:
+            raise ValueError(
+                f"schemaId must be {AZURE_COMMON_SCHEMA_ID}: turn on the "
+                "common alert schema for this action group's webhook"
+            )
+        return v
 
 
 def fingerprint_for_labels(labels: dict[str, str]) -> str:
@@ -262,6 +409,201 @@ def normalize_generic(payload: GenericAlertPayload) -> IncomingAlert:
         labels=labels,
         annotations=annotations,
         starts_at=payload.starts_at,
+    )
+
+
+def _arm_parts(resource_id: str) -> tuple[str | None, str | None]:
+    """Resource group and resource name from an Azure resource ID.
+
+    ``/subscriptions/S/resourceGroups/RG/providers/NS/TYPE/NAME`` gives
+    ``("rg", "name")``. Azure names are case-insensitive and its own
+    payloads mix cases, so both come back lower-cased; that keeps one
+    resource's alerts in one group. Parts that are missing are None.
+    """
+    parts = [p for p in resource_id.split("/") if p]
+    lowered = [p.lower() for p in parts]
+    group = None
+    if "resourcegroups" in lowered:
+        index = lowered.index("resourcegroups")
+        if index + 1 < len(parts):
+            group = lowered[index + 1]
+    name = lowered[-1] if "providers" in lowered and len(parts) > 1 else None
+    return group, name
+
+
+def _context_text(value: object) -> str:
+    """One context field as one bounded line of text ('' if absent)."""
+    if value is None or isinstance(value, (dict, list)):
+        return ""
+    return _truncate(_one_line(str(value)), MAX_METADATA_VALUE_LENGTH)
+
+
+def _criteria_text(criterion: dict[str, Any]) -> str:
+    """One ``allOf`` entry as a short line: what was measured, against what."""
+    what = _context_text(criterion.get("metricName")) or (
+        "log query" if criterion.get("searchQuery") is not None else ""
+    ) or _context_text(criterion.get("webTestName")) or "condition"
+    parts = [what]
+    operator = _context_text(criterion.get("operator"))
+    threshold = _context_text(criterion.get("threshold"))
+    if operator or threshold:
+        parts.append(" ".join(p for p in (operator, threshold) if p))
+    value = _context_text(criterion.get("metricValue"))
+    if value:
+        parts.append(f"(observed {value})")
+    return " ".join(parts)
+
+
+def _azure_context_annotations(context: dict[str, Any] | None) -> dict[str, str]:
+    """The parts of ``alertContext`` worth keeping, as bounded text.
+
+    Kept: each condition's metric or query, operator, threshold and
+    observed value; the first query text and dimensions (log search
+    alerts); the operation, its status, source and level (activity
+    log alerts). Left out on purpose: links (they lead off to the
+    portal), the caller and the token claims (who did it is personal
+    data the diagnosis does not need).
+    """
+    if not context:
+        return {}
+    notes: dict[str, str] = {}
+    condition_type = _context_text(context.get("conditionType"))
+    if condition_type:
+        notes["condition_type"] = condition_type
+    condition = context.get("condition")
+    criteria = condition.get("allOf") if isinstance(condition, dict) else None
+    if isinstance(criteria, list):
+        kept = [c for c in criteria if isinstance(c, dict)][:MAX_AZURE_CRITERIA_KEPT]
+        lines = [_criteria_text(c) for c in kept]
+        if lines:
+            notes["condition"] = _truncate(
+                "; ".join(lines), MAX_METADATA_VALUE_LENGTH
+            )
+        for criterion in kept:
+            query = _context_text(criterion.get("searchQuery"))
+            if query:
+                notes.setdefault("search_query", query)
+            dimensions = criterion.get("dimensions")
+            if isinstance(dimensions, list) and "dimensions" not in notes:
+                pairs = [
+                    f"{_context_text(d.get('name'))}={_context_text(d.get('value'))}"
+                    for d in dimensions[:MAX_AZURE_DIMENSIONS_KEPT]
+                    if isinstance(d, dict)
+                ]
+                if pairs:
+                    notes["dimensions"] = _truncate(
+                        ", ".join(pairs), MAX_METADATA_VALUE_LENGTH
+                    )
+    for field, key in (
+        ("operationName", "operation"),
+        ("status", "operation_status"),
+        ("eventSource", "event_source"),
+        ("level", "level"),
+    ):
+        text = _context_text(context.get(field))
+        if text:
+            notes[key] = text
+    return notes
+
+
+def normalize_azure_monitor(
+    payload: AzureMonitorPayload, default_environment: str = "demo"
+) -> IncomingAlert:
+    """Turn one Azure Monitor common-schema alert into one incoming alert.
+
+    How the fields are used, in plain words:
+
+    - **Fingerprint.** Made from ``alertId``. Azure keeps one alert
+      ID for an alert from "Fired" to "Resolved", so a repeat is a
+      duplicate and the resolve finds its incident.
+    - **Name.** ``alertRule``, the alert rule's name.
+    - **Target.** ``service``, ``namespace`` and ``environment`` from
+      the alert's custom properties when the operator set them;
+      otherwise the service is the first target resource's name
+      (``alertTargetIDs``) and the namespace its resource group.
+      The environment otherwise is the server's default.
+    - **Severity.** Sev0 to Sev4 become critical, error, warning,
+      info and verbose; the original is kept as ``azure_severity``.
+    - **Status.** ``monitorCondition`` "Fired" fires, "Resolved"
+      resolves, exactly like an Alertmanager resolved alert.
+    - **Title.** The rule's description, or else the rule name and
+      its condition (for example "Percentage CPU GreaterThan 25").
+
+    Like every alert, all of it is data: none of it is run or obeyed.
+    """
+    essentials = payload.data.essentials
+    custom = payload.data.custom_properties or {}
+    target_ids = essentials.alert_target_ids or []
+    group, name = _arm_parts(target_ids[0]) if target_ids else (None, None)
+    config_items = essentials.configuration_items or []
+    service = _truncate(
+        custom.get("service")
+        or name
+        or (config_items[0].lower() if config_items else "")
+        or "unknown",
+        MAX_SHORT_TEXT_LENGTH,
+    )
+    namespace = _truncate(
+        custom.get("namespace")
+        or (essentials.target_resource_group or "").lower()
+        or group
+        or "default",
+        MAX_SHORT_TEXT_LENGTH,
+    )
+    environment = custom.get("environment") or default_environment
+    severity = AZURE_SEVERITIES[essentials.severity]
+    alert_name = essentials.alert_rule
+
+    labels: dict[str, str] = {
+        **custom,
+        "alertname": alert_name,
+        "service": service,
+        "namespace": namespace,
+        "environment": environment,
+        "severity": severity,
+        "azure_severity": essentials.severity,
+    }
+    for key, value in (
+        ("signal_type", essentials.signal_type),
+        ("monitoring_service", essentials.monitoring_service),
+        ("target_resource_type", essentials.target_resource_type),
+        ("target_resource_id", target_ids[0] if target_ids else None),
+    ):
+        if value:
+            labels[key] = value
+
+    annotations = _azure_context_annotations(payload.data.alert_context)
+    description = _one_line(essentials.description or "")
+    if description:
+        annotations["description"] = description
+    else:
+        what = (
+            annotations.get("condition")
+            or " ".join(
+                p
+                for p in (
+                    annotations.get("operation"),
+                    annotations.get("operation_status"),
+                )
+                if p
+            )
+        )
+        if what:
+            annotations["summary"] = _truncate(
+                f"{alert_name} on {service}: {what}", MAX_METADATA_VALUE_LENGTH
+            )
+
+    return IncomingAlert(
+        fingerprint=fingerprint_for_labels({"azure_alert_id": essentials.alert_id}),
+        alert_name=alert_name,
+        title=_title_for(alert_name, service, annotations),
+        target=Target(environment=environment, namespace=namespace, service=service),
+        severity=severity,
+        status=AZURE_MONITOR_CONDITIONS[essentials.monitor_condition],
+        source="azure-monitor",
+        labels=labels,
+        annotations=annotations,
+        starts_at=essentials.fired_date_time,
     )
 
 
