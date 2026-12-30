@@ -13,6 +13,7 @@ jobs:
   test:
     name: Tests (${{ matrix.os }}, Python ${{ matrix.python-version }})
     runs-on: ${{ matrix.os }}
+    timeout-minutes: 20
     strategy:
       fail-fast: false
       matrix:
@@ -23,8 +24,9 @@ jobs:
       - uses: actions/setup-python@v5
         with:
           python-version: ${{ matrix.python-version }}
-      - name: Install
-        run: pip install -e ".[dev]"
+      - name: Install dev dependencies (diagnostic)
+        run: pip install -v -e ".[dev]"
+        timeout-minutes: 10
       - name: Lint
         run: ruff check src tests
       - name: Type check

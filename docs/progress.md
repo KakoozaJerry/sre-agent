@@ -4,6 +4,13 @@ What has been built, what changed, and what is next. Newest first. Kept delibera
 
 > **Folded on 12 December 2026.** About 515 hourly verification and bookkeeping entries (no code change in them) are folded below to one line per day, because this file had grown past 1.2 MB. Every original entry is kept in the git history: [docs/progress.md at 8a82e3c](https://github.com/KakoozaJerry/sre-agent/blob/8a82e3c6cf048d13551eff0d1b3808c312087fcf/docs/progress.md). New work is tracked in [ROADMAP.md](../ROADMAP.md), and each pull request body is its own record.
 
+## 29 December 2026 — a diagnostic to find why the macOS test jobs are cancelled
+
+- CI on `main` has failed on every run since 24 December 2026 for one reason: the macOS legs of the Tests job are cancelled. No job actually fails — every Ubuntu leg passes, and the macOS Quickstart job passes in the same runs.
+- Abraham ran a first review with Amazon Ergo (Amazon's coding model, called once through Bedrock at a measured cost of about four cents) over the evidence we have. Its best lead: a step in the macOS Tests jobs hangs until the job is cancelled, with the dev-dependency install the leading suspect. That is a lead, not a proof — we have no step logs or job durations, so nothing yet shows which step was running when each job was cancelled.
+- A pull request adds temporary diagnostics to the Tests job only: a 20-minute cap on the whole job, and the install step made verbose with a 10-minute cap of its own. The next run should show which step the macOS jobs are stuck on when the cap hits, in 20 minutes instead of a silent cancellation hours later.
+- The timeouts are diagnostic and temporary: they come out, or turn into real limits, once the hanging step is identified. Local checks before the change: 854 tests pass, 7 skipped, and the style and type checks are clean.
+
 ## 16 December 2026 — a test for a recorded real Azure reply (roadmap M4.5, not finished)
 
 - `tests/test_kql_recorded_reply.py` runs every reply kept in `tests/fixtures/log_analytics/` through the live Log Analytics backend (the recorded reply stands in for the network) and the KQL adapter: the request path and body, every column and row, and the evidence it makes.
