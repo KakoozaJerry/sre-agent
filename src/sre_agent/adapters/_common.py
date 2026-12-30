@@ -1,14 +1,11 @@
-"""Shared helpers for the read adapters.
+"""Compatibility re-export for the read adapters.
 
-One small helper lives here because two of the backend modules
-use it and neither should import the other: bounding a piece of
-text to a fixed length, marking the cut plainly when it happens.
+The text-bounding helper lives in tools.py. This module re-exports it
+so existing imports from sre_agent.adapters._common keep working.
 """
 
 from __future__ import annotations
 
+from ..tools import _bound
 
-def _bound(text: str, limit: int) -> str:
-    if len(text) <= limit:
-        return text
-    return text[:limit] + "…[truncated]"
+__all__ = ["_bound"]

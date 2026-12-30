@@ -21,8 +21,7 @@ from pydantic import BaseModel, Field, field_validator
 from ..backend_url import fetch_json, validate_backend_url
 from ..logging_config import get_logger
 from ..models import Evidence
-from ..tools import MAX_EVIDENCE_SUMMARY_CHARS, redact_secrets
-from ._common import _bound
+from ..tools import MAX_EVIDENCE_SUMMARY_CHARS, _bound, redact_secrets
 
 log = get_logger(__name__)
 
@@ -132,23 +131,7 @@ class InMemoryAzureBackend:
 
     def fetch(self, query: str) -> tuple[list[str], list[dict[str, str]]]:
         columns = list(self._rows[0]) if self._rows else []
-        where_match = re.search(r"\|\s*where\s+([^|]*)", query)
-        clauses: list[tuple[str, str]] = (
-            re.findall(r"(\w+)\s*==\s*'([^']*)'", where_match.group(1))
-            if where_match is not None
-            else []
-        )
-        if not clauses:
-            return columns, [dict(r) for r in self._rows]
-        rows = [
-            dict(row)
-            for row in self._rows
-            if all(
-                column in row and str(row[column]) == value
-                for column, value in clauses
-            )
-        ]
-        return columns, rows
+        return columns, [dict(r) for r in self._rows]
 
 
 class AzureLogAnalyticsBackend:

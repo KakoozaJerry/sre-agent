@@ -4,13 +4,14 @@ What has been built, what changed, and what is next. Newest first. Kept delibera
 
 > **Folded on 12 December 2026.** About 515 hourly verification and bookkeeping entries (no code change in them) are folded below to one line per day, because this file had grown past 1.2 MB. Every original entry is kept in the git history: [docs/progress.md at 8a82e3c](https://github.com/KakoozaJerry/sre-agent/blob/8a82e3c6cf048d13551eff0d1b3808c312087fcf/docs/progress.md). New work is tracked in [ROADMAP.md](../ROADMAP.md), and each pull request body is its own record.
 
-## 30 December 2026 — the in-memory Azure backend now filters on its query (finding B4)
+## 30 December 2026 — one copy of the text-bounding helper, not two (finding P4)
 
-- The in-memory Azure backend used in tests ignored the query it was given and returned every row it held, so a test could pass against rows a real workspace would never have returned. It now reads the simple `where Column == 'value'` clauses out of the query and returns only the rows that match all of them. A query with no such clause still returns everything, as before.
-- Amazon Ergo drafted the change; Muse checked it against the code and the tests before it landed. A new test seeds five rows across two services and two levels and checks that a two-clause query finds exactly the two matching rows.
-- This is finding B4 from the code review of 22 November 2026.
+- The small helper that cuts a piece of text to a fixed length existed twice: once in `tools.py` and once in the adapters' `_common.py`, word for word the same. Two copies of one helper can drift apart quietly, so now there is one: the adapters import it from `tools.py`, and `_common.py` only re-exports it, so any existing import from the old place keeps working.
+- Amazon Ergo drafted the change; Muse checked it against the code and the tests before it landed.
+- This is finding P4 from the code review of 22 November 2026.
 
 ## 29 December 2026 — a diagnostic to find why the macOS test jobs are cancelled
+
 - CI on `main` has failed on every run since 24 December 2026 for one reason: the macOS legs of the Tests job are cancelled. No job actually fails — every Ubuntu leg passes, and the macOS Quickstart job passes in the same runs.
 - Abraham ran a first review with Amazon Ergo (Amazon's coding model, called once through Bedrock at a measured cost of about four cents) over the evidence we have. Its best lead: a step in the macOS Tests jobs hangs until the job is cancelled, with the dev-dependency install the leading suspect. That is a lead, not a proof — we have no step logs or job durations, so nothing yet shows which step was running when each job was cancelled.
 - A pull request adds temporary diagnostics to the Tests job only: a 20-minute cap on the whole job, and the install step made verbose with a 10-minute cap of its own. The next run should show which step the macOS jobs are stuck on when the cap hits, in 20 minutes instead of a silent cancellation hours later.
