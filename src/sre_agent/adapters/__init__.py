@@ -65,8 +65,8 @@ Since the Phase 12 restructure this is a package, split per
 backend with no behaviour change: ``kubernetes.py``,
 ``datadog.py`` and ``azure.py`` hold one backend each,
 ``sources.py`` holds the bundle that selects adapters as
-evidence sources plus the seeded demo, and ``_common.py`` holds
-the one helper two backends share. Every name the old single
+evidence sources plus the seeded demo, and ``_common.py`` re-exports
+the shared helper so old imports keep working. Every name the old single
 module exported is re-exported here, so
 ``from sre_agent.adapters import ...`` works exactly as before.
 """

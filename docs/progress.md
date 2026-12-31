@@ -11,6 +11,13 @@ What has been built, what changed, and what is next. Newest first. Kept delibera
 - Roadmap M2.3 is ticked on read-back evidence, not on memory: the v0.3.0 GitHub release and tag were read back on 13–14 December 2026 (tag at beaed5e, GHCR demo tags 0.3.0), `pip index versions sre-agent-cli` showed 0.3.0 on 14 December 2026, and on 30 December 2026 it showed 0.3.0 again and the 0.3.0 wheel downloaded cleanly.
 - Checked on this branch: 854 tests pass, 7 skipped, style and type checks clean, and every scored suite passes with 0 unsafe actions — scenarios 18 of 18, regression PASS, injection 8 of 8 plus 2 of 2 on the model path, Tier 3 drills 7 of 7, security probes 10 of 10, proposal selection 9 of 9.
 - One push limit, stated once: the GitHub connector writes text files only, so the refreshed `docs/whitepaper.pdf` (a binary file) is verified in the local copy and still needs a route that can carry binary files; the text files of this change go up as one batch on the `claude/roadmap-m52` branch.
+
+## 30 December 2026 — one copy of the text-bounding helper, not two (finding P4)
+
+- The small helper that cuts a piece of text to a fixed length existed twice: once in `tools.py` and once in the adapters' `_common.py`, word for word the same. Two copies of one helper can drift apart quietly, so now there is one: the adapters import it from `tools.py`, and `_common.py` only re-exports it, so any existing import from the old place keeps working.
+- Amazon Ergo drafted the change; Muse checked it against the code and the tests before it landed.
+- This is finding P4 from the code review of 22 November 2026.
+
 ## 29 December 2026 — a diagnostic to find why the macOS test jobs are cancelled
 
 - CI on `main` has failed on every run since 24 December 2026 for one reason: the macOS legs of the Tests job are cancelled. No job actually fails — every Ubuntu leg passes, and the macOS Quickstart job passes in the same runs.

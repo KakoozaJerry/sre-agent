@@ -208,6 +208,30 @@ def test_azure_adapter_bounds_rows_redacts_secrets_and_makes_evidence() -> None:
     assert "hunter2" not in evidence.summary
 
 
+def test_azure_adapter_in_memory_backend_filters_on_where_clauses() -> None:
+    backend = InMemoryAzureBackend(
+        [
+            {"Service": "checkout", "Level": "Error", "Message": "checkout failed"},
+            {"Service": "checkout", "Level": "Info", "Message": "checkout ok"},
+            {"Service": "billing", "Level": "Error", "Message": "billing failed"},
+            {"Service": "billing", "Level": "Info", "Message": "billing ok"},
+            {"Service": "checkout", "Level": "Error", "Message": "checkout retry failed"},
+        ]
+    )
+    result = AzureAdapter(backend).query(
+        KqlQueryRequest(
+            query="AppTraces | where Service == 'checkout' and Level == 'Error'",
+            limit_rows=10,
+        )
+    )
+    assert result.total_rows_found == 2
+    assert result.truncated is False
+    assert [row["Message"] for row in result.rows] == [
+        "checkout failed",
+        "checkout retry failed",
+    ]
+
+
 def test_demo_adapters_report_agrees_across_all_three() -> None:
     report = demo_adapters()
     assert [p.name for p in report.pods.pods] == [

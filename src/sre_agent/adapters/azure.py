@@ -21,8 +21,7 @@ from pydantic import BaseModel, Field, field_validator
 from ..backend_url import fetch_json, validate_backend_url
 from ..logging_config import get_logger
 from ..models import Evidence
-from ..tools import MAX_EVIDENCE_SUMMARY_CHARS, redact_secrets
-from ._common import _bound
+from ..tools import MAX_EVIDENCE_SUMMARY_CHARS, _bound, redact_secrets
 
 log = get_logger(__name__)
 
