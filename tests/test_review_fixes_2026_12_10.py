@@ -94,18 +94,23 @@ def test_a_huge_model_confidence_is_dropped_not_raised():
 def test_a_parser_crash_is_refused_whole_by_the_backend(monkeypatch):
     from types import SimpleNamespace
 
+    import pytest
+
     from sre_agent import model_backend
 
     def boom(reply, context):
         raise OverflowError("boom")
 
-    monkeypatch.setattr(model_backend, "parse_model_reply", boom)
+    monkeypatch.setattr(model_backend, "_checked_model_reply", boom)
     monkeypatch.setattr(model_backend, "build_model_prompt", lambda context: "p")
     backend = model_backend.LanguageModelBackend(
         SimpleNamespace(complete=lambda prompt: "{}")  # type: ignore[arg-type]
     )
     context = SimpleNamespace(incident=SimpleNamespace(id="inc-1"))
-    assert backend.reason(context) == ([], [])  # type: ignore[arg-type]
+    # Refused whole, as a failure the loop records and escalates
+    # — never as an honest "I don't know" with empty lists.
+    with pytest.raises(model_backend.BackendFailedError):
+        backend.reason(context)  # type: ignore[arg-type]
 
 
 # --- S4: alert text cannot carry newlines into titles or evidence ---

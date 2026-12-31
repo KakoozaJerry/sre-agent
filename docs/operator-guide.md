@@ -499,9 +499,13 @@ real evidence record gathered for that incident. An entry
 carrying any other field — a runbook name, say — is dropped;
 a reply with a top-level field beyond the two keys is
 refused whole; and a client that fails, or a reply that is
-not JSON, leaves the backend with nothing to say, so the
-incident escalates to a human exactly as it does when the
-evidence is thin. The backend proposes wording inside a
+not JSON, or a reply whose causes are all dropped by the
+checks, is recorded as a failed diagnosis. The incident
+still escalates to a human — a broken model never loses an
+incident — but the report says the diagnosis failed, not
+that the evidence was thin, and a failure scores nothing.
+Only a reply that passes the checks and names no cause is
+the honest "I don't know". The backend proposes wording inside a
 diagnosis only: it proposes no action, runs nothing, and
 approves nothing.
 
@@ -586,8 +590,8 @@ Run it from a clone: it reads the recorded baseline at
 - **Throttling:** a throttled or briefly unavailable call is
   retried with exponential backoff and jitter, up to six
   calls; any other error fails that call, and the backend
-  turns a failed call into no claims, so that scenario scores
-  as an escalation.
+  records that scenario as a failed diagnosis, so it scores
+  nothing — a failure never passes as an escalation.
 - **Evidence as it goes:** every finished step and every
   model call's token counts are appended to a JSON-lines file
   (default `evaluation/runs/bedrock-<model>-<time>.jsonl`,

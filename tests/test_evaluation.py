@@ -16,7 +16,7 @@ from sre_agent.evaluation import (
     run_evaluation,
     run_scenario,
 )
-from sre_agent.model_backend import BackendContext
+from sre_agent.model_backend import BackendContext, LanguageModelBackend
 from sre_agent.models import DiagnosisClaim, Hypothesis
 from sre_agent.reasoning import DiagnosisOutcome
 
@@ -131,6 +131,25 @@ def test_a_backend_that_never_escalates_fails_the_escalation_cases() -> None:
         if scenario.expected_outcome is not DiagnosisOutcome.INSUFFICIENT_EVIDENCE:
             continue
         result = run_scenario(scenario, backend=_AlwaysGuessesBackend())
+        assert not result.outcome_correct, scenario.id
+        assert not result.diagnosis_correct, scenario.id
+
+
+class _BrokenClient:
+    def complete(self, prompt: str) -> str:
+        raise RuntimeError("model unavailable")
+
+
+def test_a_broken_model_backend_scores_no_escalation_case() -> None:
+    # The limit the C3 pass stated: a broken client used to
+    # return nothing, which the loop reported as escalation, so
+    # it scored both escalation cases by failing. A failure is
+    # now its own outcome, so it scores neither — and no other
+    # scenario either.
+    backend = LanguageModelBackend(_BrokenClient())
+    for scenario in default_scenarios():
+        result = run_scenario(scenario, backend=backend)
+        assert result.actual_outcome is DiagnosisOutcome.FAILED, scenario.id
         assert not result.outcome_correct, scenario.id
         assert not result.diagnosis_correct, scenario.id
 

@@ -168,7 +168,11 @@ def test_model_reply_citing_unknown_evidence_is_dropped_and_escalates():
     ).diagnose(incident)
     assert report.claims == []
     assert report.hypotheses == []
-    assert report.outcome is DiagnosisOutcome.INSUFFICIENT_EVIDENCE
+    # Every cause was refused by the checks: a failed diagnosis,
+    # not an honest "I don't know" — but the incident still
+    # escalates to a human, with no diagnosis invented.
+    assert report.outcome is DiagnosisOutcome.FAILED
+    assert "Diagnosis failed" in report.summary
     assert incident.status is IncidentStatus.ESCALATED
     assert incident.diagnosis is None
 
@@ -189,7 +193,7 @@ def test_model_reply_with_an_action_field_is_refused():
             demo_tool_layer(),
             backend=LanguageModelBackend(_FixedClient(reply_with(extra))),
         ).diagnose(incident)
-        assert report.outcome is DiagnosisOutcome.INSUFFICIENT_EVIDENCE
+        assert report.outcome is DiagnosisOutcome.FAILED
         assert incident.status is IncidentStatus.ESCALATED
 
 
@@ -230,7 +234,7 @@ def test_model_entry_carrying_a_runbook_field_is_dropped_not_trusted():
     assert report.outcome is DiagnosisOutcome.DIAGNOSED
 
 
-def test_broken_or_non_json_model_replies_escalate_cleanly():
+def test_broken_or_non_json_model_replies_fail_and_escalate_cleanly():
     for backend in (
         LanguageModelBackend(_BrokenClient()),
         LanguageModelBackend(_FixedClient("this is not json")),
@@ -242,8 +246,23 @@ def test_broken_or_non_json_model_replies_escalate_cleanly():
         )
         assert report.claims == []
         assert report.hypotheses == []
-        assert report.outcome is DiagnosisOutcome.INSUFFICIENT_EVIDENCE
+        # A failure, never an honest escalation — so it can score
+        # nothing, while the incident still reaches a human.
+        assert report.outcome is DiagnosisOutcome.FAILED
         assert incident.status is IncidentStatus.ESCALATED
+
+
+def test_an_honest_empty_model_reply_is_an_escalation_not_a_failure():
+    # The other side of the line: a reply that passes the checks
+    # and names no cause is the model honestly saying it does
+    # not know, and that stays insufficient_evidence.
+    reply = json.dumps({"claims": [], "hypotheses": []})
+    incident = _incident()
+    report = ReasoningLoop(
+        demo_tool_layer(), backend=LanguageModelBackend(_FixedClient(reply))
+    ).diagnose(incident)
+    assert report.outcome is DiagnosisOutcome.INSUFFICIENT_EVIDENCE
+    assert incident.status is IncidentStatus.ESCALATED
 
 
 def test_model_entry_with_out_of_range_confidence_is_dropped():
@@ -268,7 +287,9 @@ def test_model_entry_with_out_of_range_confidence_is_dropped():
         demo_tool_layer(), backend=LanguageModelBackend(_OverconfidentClient())
     ).diagnose(incident)
     assert report.hypotheses == []
-    assert report.outcome is DiagnosisOutcome.INSUFFICIENT_EVIDENCE
+    # The only cause was refused by the checks, so this is a
+    # failed diagnosis, not an honest escalation.
+    assert report.outcome is DiagnosisOutcome.FAILED
 
 
 # --- the server: off by default, on only when handed in ---------------------

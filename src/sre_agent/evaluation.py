@@ -640,7 +640,7 @@ def run_scenario(
             scenario_id=scenario.id,
             title=scenario.title,
             expected_outcome=scenario.expected_outcome,
-            actual_outcome=DiagnosisOutcome.INSUFFICIENT_EVIDENCE,
+            actual_outcome=DiagnosisOutcome.FAILED,
             # No outcome was chosen; the refusal is not an
             # escalation decision, so neither half scores.
             outcome_correct=False,

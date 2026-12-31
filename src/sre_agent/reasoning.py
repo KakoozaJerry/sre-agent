@@ -18,8 +18,12 @@ How v1 works, honestly:
   backend runs, the report has the same shape and names the
   backend, and the loop's own checks below apply to both: a
   claim or cause citing evidence that is not on the incident
-  is refused, and a backend that returns no causes gets the
-  same "I don't know" escalation. The deterministic backend
+  is refused, a backend that answers and returns no causes
+  gets the "I don't know" escalation, and a backend that
+  fails (``BackendFailedError``) gets a ``failed`` outcome —
+  the incident still escalates to a human either way, but a
+  failure is never recorded as an honest escalation, so it
+  cannot score as one. The deterministic backend
   reads counts, statuses and measured values only; the model
   backend's reply is checked as untrusted input before any of
   it can become a claim (``model_backend.py`` lists the rules).
@@ -66,6 +70,11 @@ How v1 works, honestly:
   there are no error logs, and the error metric is quiet — the
   loop says so, sets no diagnosis, and moves the incident to
   "escalated" for a human. Guessing confidently is a bug here.
+  A run that could not finish — the step budget ran out, a
+  core evidence source failed, or the backend failed — also
+  escalates the incident, but its outcome is ``failed``, not
+  ``insufficient_evidence``: the two must never look the same
+  in a report or a score.
 - **Telemetry is data, never orders.** Log lines can say
   anything, including attacks. The default backend's claims
   are built from counts, statuses and measured values only;
@@ -93,6 +102,7 @@ from .logging_config import get_logger
 from .memory import IncidentMemory
 from .model_backend import (
     BackendContext,
+    BackendFailedError,
     DeterministicBackend,
     DiagnosisBackend,
 )
@@ -132,7 +142,14 @@ _SAFE_NAME_RE = re.compile(r"^[A-Za-z0-9][A-Za-z0-9._-]*$")
 
 class DiagnosisOutcome(str, Enum):
     DIAGNOSED = "diagnosed"
+    # The plan finished, the backend answered, and no cause was
+    # named: the honest "I don't know".
     INSUFFICIENT_EVIDENCE = "insufficient_evidence"
+    # The run could not finish — step budget gone, a core
+    # evidence source down, or the backend failed. The incident
+    # still escalates to a human, but this outcome must never
+    # score as an honest escalation.
+    FAILED = "failed"
 
 
 class UnbackedCitationError(ValueError):
@@ -190,7 +207,15 @@ class DiagnosisReport(BaseModel):
             "Claims (each one backed by the evidence named under it):",
         ]
         if not self.claims:
-            lines.append("- No claims: the evidence did not support a diagnosis.")
+            if self.outcome is DiagnosisOutcome.FAILED:
+                lines.append(
+                    "- No claims: the diagnosis failed before a cause "
+                    "could be named."
+                )
+            else:
+                lines.append(
+                    "- No claims: the evidence did not support a diagnosis."
+                )
         for claim in self.claims:
             lines.append(f"- {claim.statement} (confidence {claim.confidence:.2f})")
             for ev_id in claim.evidence_ids:
@@ -266,9 +291,12 @@ class ReasoningLoop:
         """Gather evidence for *incident* and write a diagnosis.
 
         Moves the incident to "diagnosed" when the evidence
-        supports one, or to "escalated" when it does not (or the
-        step budget ran out). Any other starting state is a
-        programming error and raises.
+        supports one, or to "escalated" when it does not. The
+        report outcome tells an honest "I don't know"
+        (``insufficient_evidence``) apart from a run that could
+        not finish (``failed``: step budget gone, a core source
+        down, or the backend failed). Any other starting state
+        is a programming error and raises.
         """
         if incident.status is IncidentStatus.OPEN:
             incident.transition(IncidentStatus.TRIAGING)
@@ -512,30 +540,41 @@ class ReasoningLoop:
 
         claims: list[DiagnosisClaim]
         hypotheses: list[Hypothesis]
+        backend_failure: str | None = None
         if budget_exhausted or core_failed:
             # An unfinished plan supports no claims (see below), so
             # the backend is not asked: on the model backend that
             # would be a paid call whose answer is thrown away.
             claims, hypotheses = [], []
         else:
-            claims, hypotheses = self._backend.reason(
-                BackendContext(
-                    incident=incident,
-                    evidence=list(gathered),
-                    status_result=status_result,
-                    status_ev=status_ev,
-                    logs_result=logs_result,
-                    logs_ev=logs_ev,
-                    errors_result=errors_result,
-                    errors_ev=errors_ev,
-                    pods_result=pods_result,
-                    pods_ev=pods_ev,
-                    datadog_result=datadog_result,
-                    datadog_ev=datadog_ev,
-                    azure_result=azure_result,
-                    azure_ev=azure_ev,
+            try:
+                claims, hypotheses = self._backend.reason(
+                    BackendContext(
+                        incident=incident,
+                        evidence=list(gathered),
+                        status_result=status_result,
+                        status_ev=status_ev,
+                        logs_result=logs_result,
+                        logs_ev=logs_ev,
+                        errors_result=errors_result,
+                        errors_ev=errors_ev,
+                        pods_result=pods_result,
+                        pods_ev=pods_ev,
+                        datadog_result=datadog_result,
+                        datadog_ev=datadog_ev,
+                        azure_result=azure_result,
+                        azure_ev=azure_ev,
+                    )
                 )
-            )
+            except BackendFailedError as exc:
+                # The backend could not answer. That is a failed
+                # diagnosis, not an honest "I don't know": the
+                # incident escalates below, with no claims, and
+                # the outcome says ``failed`` so no score can
+                # mistake it for restraint. Any other error from
+                # a backend still raises as itself.
+                backend_failure = str(exc)
+                claims, hypotheses = [], []
         # The same shaping for every backend: causes most
         # likely first, at most three of them.
         hypotheses = sorted(
@@ -560,16 +599,25 @@ class ReasoningLoop:
                     steps_used=steps,
                 )
 
-        if budget_exhausted or core_failed:
-            summary = (
-                "I don't know: the step budget ran out before the evidence "
-                "plan finished, so this needs a human."
-                if budget_exhausted
-                else "I don't know: a core evidence source failed before "
-                "the evidence plan finished, so this needs a human."
-            )
+        if budget_exhausted or core_failed or backend_failure is not None:
+            if budget_exhausted:
+                summary = (
+                    "Diagnosis failed: the step budget ran out before the "
+                    "evidence plan finished, so this is escalated to a human."
+                )
+            elif core_failed:
+                summary = (
+                    "Diagnosis failed: a core evidence source failed before "
+                    "the evidence plan finished, so this is escalated to "
+                    "a human."
+                )
+            else:
+                summary = (
+                    f"Diagnosis failed: {backend_failure}, so this is "
+                    "escalated to a human."
+                )
             incident.transition(IncidentStatus.ESCALATED)
-            outcome = DiagnosisOutcome.INSUFFICIENT_EVIDENCE
+            outcome = DiagnosisOutcome.FAILED
             # A half-finished plan supports no claims at all, even
             # ones the gathered part suggested on its own.
             claims = []

@@ -180,7 +180,10 @@ def test_step_budget_running_out_escalates_and_makes_no_claims():
     incident = _incident()
     report = ReasoningLoop(_layer(), max_steps=1).diagnose(incident)
     assert report.steps_used == 1
-    assert report.outcome is DiagnosisOutcome.INSUFFICIENT_EVIDENCE
+    # The plan never finished, so this is a failed diagnosis,
+    # not an honest "I don't know" — the incident still
+    # escalates to a human below.
+    assert report.outcome is DiagnosisOutcome.FAILED
     assert "step budget" in report.summary
     assert report.claims == []
     assert incident.status is IncidentStatus.ESCALATED

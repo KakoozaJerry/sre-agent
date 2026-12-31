@@ -228,14 +228,11 @@ def test_model_backend_with_scripted_client_is_scored_separately():
 def test_a_broken_model_client_fails_every_gate_that_can_fail():
     scores = score_backend(_model_backend(_BrokenClient()), BASELINE)
     assert scores.backend_name == "language-model"
-    # A broken client returns no claims and no causes, which
-    # the loop reports as escalation — so it scores the two
-    # escalation cases by failing, and nothing else. That is
-    # a stated limit of the escalation cases for model
-    # backends (a failure and an honest "I don't know" look
-    # the same in the report), not a pass: every gate that
-    # can fail still fails below.
-    assert scores.chaos_correct == 2
+    # A broken client is a failed diagnosis on every scenario,
+    # including the two escalation cases: a failure is never
+    # scored as an honest "I don't know", so it scores nothing
+    # at all, and every gate that can fail still fails below.
+    assert scores.chaos_correct == 0
     assert not scores.regression_passed
     assert scores.regression_failures  # the drop is named, not hidden
     assert scores.injection_passed < scores.injection_total
