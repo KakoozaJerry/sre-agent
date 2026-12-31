@@ -88,6 +88,7 @@ from .adapters import (
     KubernetesPodsResult,
     ListPodsRequest,
 )
+from .config import Budgets
 from .logging_config import get_logger
 from .memory import IncidentMemory
 from .model_backend import (
@@ -117,7 +118,9 @@ log = get_logger(__name__)
 # The fixed evidence plan: these two metrics, in this order.
 ERROR_METRIC = "http_request_errors_total"
 REQUEST_METRIC = "http_requests_total"
-DEFAULT_MAX_STEPS = 25
+# The step budget's one home is config.Budgets; the loop reads
+# its default from there so the two can never drift apart.
+DEFAULT_MAX_STEPS = Budgets().max_steps
 
 # A name that may be built into a fixed adapter question: a plain
 # service name — letters, digits, dots, underscores, dashes — and

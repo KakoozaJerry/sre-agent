@@ -806,14 +806,17 @@ chain shows an edit happened; it does not stop one.
 
 ## Settings
 
-Settings live in `config.py` and are deliberately small: a data
-directory, a log level (`DEBUG`, `INFO`, `WARNING` or `ERROR`),
-per-incident budgets (at most 25 steps, 600 seconds and 100,000
-model tokens by default — on exhaustion the agent escalates to
-a human instead of continuing), and the model backend, which is
-`mock` today: the reasoning step uses plain rules and no
-language model, so no API key is needed and every diagnosis can
-be checked exactly. Logs are one JSON object per line — time,
+There is one setting file, `config.py`, and it holds one thing:
+the per-incident step budget — at most 25 steps by default. Each
+read-only question the reasoning loop asks about an incident is
+one step; if the budget runs out before its fixed plan finishes,
+the agent escalates to a human with the evidence gathered so far
+instead of continuing. The loop reads its default from this file,
+so changing the number here changes the loop. There is no
+wall-clock budget and no model-token budget in this build, and
+the diagnosis backend is chosen in code when the loop is built
+(plain rules by default, no language model and no API key), not
+in a settings file. Logs are one JSON object per line — time,
 level, which part wrote it, and the message.
 
 ## Troubleshooting

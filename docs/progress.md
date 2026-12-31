@@ -4,6 +4,13 @@ What has been built, what changed, and what is next. Newest first. Kept delibera
 
 > **Folded on 12 December 2026.** About 515 hourly verification and bookkeeping entries (no code change in them) are folded below to one line per day, because this file had grown past 1.2 MB. Every original entry is kept in the git history: [docs/progress.md at 8a82e3c](https://github.com/KakoozaJerry/sre-agent/blob/8a82e3c6cf048d13551eff0d1b3808c312087fcf/docs/progress.md). New work is tracked in [ROADMAP.md](../ROADMAP.md), and each pull request body is its own record.
 
+## 31 December 2026 — the step budget has one home, and the docs claim only it (findings P3 and C5)
+
+- The settings file, `config.py`, claimed to hold the runtime settings, but nothing in the code read it. It named budgets nobody enforced — 600 seconds and 100,000 model tokens per incident — and a model backend name that matched nothing. The safety model and the operator guide repeated the budget claim, so an operator editing that file would have changed nothing while believing otherwise.
+- The file now holds the one budget the agent really enforces: at most 25 steps per incident, where each read-only question the reasoning loop asks is one step. The loop reads its default from this file, so the number has one home and changing it changes the loop. The unenforced budgets and the unused settings are gone, and both guides now say plainly that there is no wall-clock or model-token budget in this build.
+- Three new tests pin it: the loop's default comes from the config, the config holds no other budget, and neither guide claims one. Checked on the combined queue result: 871 tests pass and 7 skip, style and type checks clean, and every scored check still passes with 0 unsafe actions.
+- Findings P3 and C5 from the code review of 22 November 2026. This change sits on top of the queue branch (pull request #43), so one merge still lands everything; merging stays Abraham's step.
+
 ## 31 December 2026 — the waiting queue, rebuilt on today's main in one branch
 
 - Six finished changes were waiting in a queue, each built on the one before: one factory for the demo Tier 2 policy (P1), the synthetic incident generator, the shipped image refusing to start without a token (S3), diagnosing each Alertmanager alert as it arrives (B3), the quickstart naming the real chaos suite (C1), and a stale group entry that cannot crash or absorb alerts (B1). Each has its own entry below.
