@@ -40,6 +40,9 @@ been earned so far: the demo. It has three parts:
   is halted, the same fix is then refused and nothing changes —
   while read-only checks, which change nothing, may continue.
 
+The demo Tier 2 policy lives here too, beside the Tier 3 one,
+so the two demo policies cannot drift apart.
+
 One design lesson from this pass, now part of the design: the
 halt is checked at run time, inside the same policy call the
 runner makes for every run, not remembered from when a fix was
@@ -79,6 +82,9 @@ log = get_logger(__name__)
 
 CHECKOUT = Target(environment="demo", namespace="shop", service="checkout")
 
+# The demo Tier 2 grant, named in one place for the same reason.
+TIER2_MAX_REPLICAS_AFFECTED = 5
+
 # The demo Tier 3 grant, named in one place so the policy, the
 # drills, and the docs cannot quietly disagree about it.
 TIER3_RUNBOOKS: set[str] = {"restart-workload", "scale-replicas"}
@@ -101,6 +107,21 @@ def demo_tier3_policy(*, halted: bool = False) -> EnvironmentPolicy:
         tier3_runbooks=set(TIER3_RUNBOOKS),
         max_replicas_affected=TIER3_MAX_REPLICAS_AFFECTED,
         allowed_namespaces=set(TIER3_ALLOWED_NAMESPACES),
+        halted=halted,
+    )
+
+
+def demo_tier2_policy(*, halted: bool = False) -> EnvironmentPolicy:
+    """The Tier 2 policy for the demo environment.
+
+    Nothing runs without a human's approval: at most five replicas
+    are touched by one action. ``halted`` is how the kill switch is
+    pressed in a drill: the same policy, stopped.
+    """
+    return EnvironmentPolicy(
+        environment="demo",
+        granted_tier=Tier.ACT_WITH_APPROVAL,
+        max_replicas_affected=TIER2_MAX_REPLICAS_AFFECTED,
         halted=halted,
     )
 

@@ -238,6 +238,7 @@ from .runbooks import (
     build_action,
     demo_runbooks,
 )
+from .tier3 import demo_tier2_policy
 from .tools import ToolLayer, demo_tool_layer
 
 log = get_logger(__name__)
@@ -1315,10 +1316,6 @@ app = create_app(
     tool_layer=demo_tool_layer(),
     adapters=demo_adapter_sources(),
     memory=demo_incident_memory(),
-    approval_policy=EnvironmentPolicy(
-        environment="demo",
-        granted_tier=Tier.ACT_WITH_APPROVAL,
-        max_replicas_affected=5,
-    ),
+    approval_policy=demo_tier2_policy(),
     runbook_backend=_demo_backend,
 )
