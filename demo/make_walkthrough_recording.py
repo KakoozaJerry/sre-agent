@@ -49,6 +49,10 @@ BASE = f"http://127.0.0.1:{PORT}"
 CAST_PATH = REPO_ROOT / "demo" / "walkthrough.cast"
 SVG_PATH = REPO_ROOT / "docs" / "walkthrough.svg"
 HOLD_SECONDS = 6.0  # the last screen stays up this long, then loops
+# The README walkthrough placeholder, for this local demo server only:
+# approving a fix takes an approver credential bound to a name, never
+# a name typed into a request body.
+APPROVER_TOKEN = "pick-a-token"
 
 ALERT = {
     "alert_name": "HighErrorRate",
@@ -59,13 +63,15 @@ ALERT = {
 }
 
 
-def _request(method: str, path: str, body: dict | None = None) -> tuple[int, str]:
+def _request(
+    method: str, path: str, body: dict | None = None, headers: dict | None = None
+) -> tuple[int, str]:
     data = json.dumps(body).encode() if body is not None else None
     req = urllib.request.Request(
         f"{BASE}{path}",
         method=method,
         data=data,
-        headers={"Content-Type": "application/json"},
+        headers={"Content-Type": "application/json", **(headers or {})},
     )
     with urllib.request.urlopen(req, timeout=10) as resp:
         return resp.status, resp.read().decode()
@@ -102,7 +108,8 @@ def _run_walkthrough(rec: Recording) -> None:
         [
             "sre-agent -- one alert, end to end (seeded demo data only)",
             "",
-            "$ uvicorn sre_agent.server:app --port 8080   # terminal 1: the server",
+            "$ SRE_AGENT_APPROVER_TOKENS=\'{\"pick-a-token\":\"operator\"}\' \\",
+            "    uvicorn sre_agent.server:app --port 8080   # terminal 1",
             "$ curl http://localhost:8080/health          # terminal 2",
             health.strip(),
         ],
@@ -170,7 +177,7 @@ def _run_walkthrough(rec: Recording) -> None:
     status, reply = _request(
         "POST",
         f"/incidents/{incident_id}/approvals/{pending['id']}/approve",
-        {"by": "operator"},
+        headers={"X-SRE-Agent-Approver-Token": APPROVER_TOKEN},
     )
     approval = json.loads(reply)
     assert status == 200 and approval["decision"] == "approved", reply
@@ -179,7 +186,8 @@ def _run_walkthrough(rec: Recording) -> None:
         50.0,
         [
             "",
-            "$ curl -X POST .../approvals/<pending-id>/approve -d '{\"by\":\"operator\"}'",
+            "$ curl -X POST .../approvals/<pending-id>/approve \\",
+            "    -H 'X-SRE-Agent-Approver-Token: pick-a-token'",
             approval["summary"],
             "incident_status: mitigating  (a run fix is not yet proof it worked)",
         ],
@@ -270,6 +278,10 @@ def main() -> int:
         [sys.executable, "-m", "uvicorn", "sre_agent.server:app", "--port", str(PORT)],
         stdout=subprocess.DEVNULL,
         stderr=subprocess.DEVNULL,
+        env={
+            **os.environ,
+            "SRE_AGENT_APPROVER_TOKENS": json.dumps({APPROVER_TOKEN: "operator"}),
+        },
     )
     try:
         for _ in range(150):

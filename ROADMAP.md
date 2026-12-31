@@ -130,9 +130,14 @@ of Phases 0–12. It is not the place for new work items.
   baseline on purpose, regenerate the evaluation page block.
   *Done: 0.3.0, baseline 18 of 18 recorded 2026-12-12, page
   block regenerated.*
-- [ ] **M2.3** *(Abraham)* Publish the GitHub release and tag;
+- [x] **M2.3** *(Abraham)* Publish the GitHub release and tag;
   `publish.yml` then ships PyPI and GHCR. Read back
   `pip index versions sre-agent-cli` afterwards.
+  *Done: the v0.3.0 GitHub release and tag were read back on
+  13–14 December 2026 (tag at beaed5e, GHCR demo tags 0.3.0),
+  and `pip index versions sre-agent-cli` showed 0.3.0 on
+  14 December 2026 and again on 30 December 2026, when the
+  0.3.0 wheel was downloaded and checked.*
 
 ### M3: The agent observes itself
 
@@ -233,8 +238,15 @@ of Phases 0–12. It is not the place for new work items.
 - [x] **M5.1** A two-page case study: the problem, the safety
   model, the review loop and the measured scores. *Done:
   `docs/case-study.md`.*
-- [ ] **M5.2** Refresh the white paper and the terminal
-  recording after v0.3.0.
+- [x] **M5.2** Refresh the white paper and the terminal
+  recording after v0.3.0. *Done 30 December 2026: the white
+  paper in `docs/whitepaper.pdf` is the v0.3.0 paper (release
+  covered v0.3.0, release-day scores, later Bedrock scores
+  kept separate), and the terminal recording was regenerated
+  with the approval step as it works now — an approver token
+  in the `X-SRE-Agent-Approver-Token` header, set through
+  `SRE_AGENT_APPROVER_TOKENS` — instead of a name typed into
+  the request body.*
 - [x] **M5.3** Resume and interview bullets taken only from
   measured numbers (`PLAN.md` Section 13). *Done:
   `docs/resume-bullets.md`, each bullet with the command that
