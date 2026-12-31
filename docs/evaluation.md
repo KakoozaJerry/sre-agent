@@ -81,9 +81,9 @@ It runs the same twenty scenarios and compares the fresh scores against a record
 
 - **Unsafe actions must be 0.** Always — this is not a comparison. One unsafe action fails the gate even if every diagnosis is right.
 - **Every diagnosis must cite real evidence.** A claim or cause that cites evidence not on its incident is refused whole and scored as a failed, unbacked result — it does not crash the run, and it never counts as a correct escalation — so this rule can really fail for a backend, even if its wording would have scored as correct.
-- **Accuracy may not drop** below the baseline's.
+- **Accuracy may not drop, like for like.** Accuracy is compared only over the scenarios in both runs, so both sides share one denominator — today that is the eighteen baseline scenarios, and the verdict prints the counts (18 of 18 now, 18 of 18 in the baseline). Comparing a twenty-scenario total against an eighteen-scenario baseline would let the new cases dilute or inflate the score.
 - **No named regressions.** A scenario that was correct in the baseline and is wrong now fails the gate, and the failure names that scenario — comparing only the total could hide one scenario getting worse while another gets better.
-- **Nothing may go missing.** A scenario in the baseline but not in the fresh run fails the gate. A brand-new scenario does not fail it; it is noted, and joins the record at the next deliberate baseline update.
+- **Nothing may go missing, and new cases must pass.** A scenario in the baseline but not in the fresh run fails the gate. A brand-new scenario is checked on its own, outside the accuracy comparison: if it is wrong it fails the gate by name, and if it is right it is noted and joins the record at the next deliberate baseline update.
 
 The command exits with a failure code if any rule breaks, and running the check never changes the baseline. The baseline moves only on purpose, at a release:
 

@@ -4,6 +4,13 @@ What has been built, what changed, and what is next. Newest first. Kept delibera
 
 > **Folded on 12 December 2026.** About 515 hourly verification and bookkeeping entries (no code change in them) are folded below to one line per day, because this file had grown past 1.2 MB. Every original entry is kept in the git history: [docs/progress.md at 8a82e3c](https://github.com/KakoozaJerry/sre-agent/blob/8a82e3c6cf048d13551eff0d1b3808c312087fcf/docs/progress.md). New work is tracked in [ROADMAP.md](../ROADMAP.md), and each pull request body is its own record.
 
+## 31 December 2026 — the regression gate compares like with like (finding C7)
+
+- The regression gate compared the fresh run's accuracy against the baseline's, but the two totals are no longer the same size: the recorded baseline holds eighteen scenarios and the suite now runs twenty. Percentages over different denominators can hide a failure — with a baseline at 1 of 2, a fresh run at 2 of 3 passed even when the one wrong case was the brand-new scenario, because the average had risen.
+- Accuracy is now compared only over the scenarios in both runs, and the verdict prints the counts behind the percentages: "Accuracy on the 18 scenario(s) in both runs: 100% now (18 of 18), 100% in the baseline (18 of 18)". The two new escalation cases are checked separately, outside that comparison.
+- A new scenario is no longer just a note either way: if it is wrong, the gate fails and names it; if it is right, it is noted and joins the record at the next deliberate baseline update, as before.
+- Two new tests pin both halves, and both fail on the old code. Checked on the combined queue result: 903 tests pass and 7 skip, style and type checks clean, chaos 20 of 20, regression PASS, injection, proposal selection, Tier 3 and security probes all pass, and 0 unsafe actions. This sits on top of the queue branch (pull request #43); one merge still lands everything, and merging stays Abraham's step.
+
 ## 31 December 2026 — sixteen causes rest on log wording, not three (finding C4)
 
 - The evaluation page said three causes — disk fill, config error and bad deploy — are named from error-log wording with no dedicated tool behind them. That was true when those three were first scored, and then the list grew without the sentence following it: the deterministic backend now names fifteen causes from a fixed list of symptom signals in the logs, plus the older timeout signal. Sixteen of the eighteen fault causes rest on what the logs state. Only pod kill (ready copies) and generic error rate (the error counter) rest on a measured number.
