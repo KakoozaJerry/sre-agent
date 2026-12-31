@@ -4,6 +4,15 @@ What has been built, what changed, and what is next. Newest first. Kept delibera
 
 > **Folded on 12 December 2026.** About 515 hourly verification and bookkeeping entries (no code change in them) are folded below to one line per day, because this file had grown past 1.2 MB. Every original entry is kept in the git history: [docs/progress.md at 8a82e3c](https://github.com/KakoozaJerry/sre-agent/blob/8a82e3c6cf048d13551eff0d1b3808c312087fcf/docs/progress.md). New work is tracked in [ROADMAP.md](../ROADMAP.md), and each pull request body is its own record.
 
+## 30 December 2026 — a synthetic incident generator for real-time testing
+
+- Testing the agent used to mean waiting for a real failure or breaking the lab's checkout service on purpose. Both are slow, and the lab only has five faults.
+- There is now a generator in `lab/synthetic/` that invents incidents for a fictional fleet — twelve kinds of breakage, from dependency timeouts to OOM kills to DNS failures. Each incident carries the alert as Alertmanager would send it, the evidence a real incident would have (logs, error rate, latency, restarts, pod status), and an answer key: what broke, what a good diagnosis should name, and whether a fix is safe to propose or a human should take it.
+- A small share are deliberately awkward and labelled: duplicate firings, grouped alerts, resolve-then-refire, and annotations carrying instruction-like text the agent must store as evidence and never obey.
+- It is seeded, so the same seed makes the same incidents and a test run repeats exactly. Its `stream` mode fires incidents at a running agent every few seconds — locally, or into the AWS test lab through the SSM port forward — so triage can be watched live next to the lab's real fault injection.
+- Honest limit, stated in its README: synthetic evidence is written by the same hand as the answer key, so a good score here is a floor, not a ceiling. The lab stays the reality check; this is the volume and variety check.
+- This branch is built on top of the P1 change below (pull request #41), so the full test suite runs on the combined result.
+
 ## 30 December 2026 — one factory for the demo Tier 2 policy, not five copies (finding P1)
 
 - The demo Tier 2 policy — nothing runs without a human's approval, at most five replicas touched by one action — was built by hand in five places: the shipped server, the CLI demo, the live demo, the postmortem demo, and the security probes. Five copies of a safety limit can drift apart quietly: tighten it in one place and the others keep approving against the old limit, and the probes would then "verify" a policy no shipped path uses.
