@@ -69,9 +69,9 @@ import urllib.parse
 
 from fastapi import FastAPI
 
-from .policy import EnvironmentPolicy, Tier
 from .runbooks import demo_runbooks
 from .server import create_app
+from .tier3 import demo_tier2_policy
 from .tools import (
     PrometheusMetricsBackend,
     PrometheusServiceStatusBackend,
@@ -126,10 +126,6 @@ def create_live_demo_app() -> FastAPI:
     _, runbook_backend = demo_runbooks()
     return create_app(
         tool_layer=live_demo_tool_layer(prometheus_url, sample_url),
-        approval_policy=EnvironmentPolicy(
-            environment="demo",
-            granted_tier=Tier.ACT_WITH_APPROVAL,
-            max_replicas_affected=5,
-        ),
+        approval_policy=demo_tier2_policy(),
         runbook_backend=runbook_backend,
     )

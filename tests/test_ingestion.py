@@ -222,3 +222,58 @@ def test_a_resolve_found_by_fingerprint_closes_the_incident_group_too():
     assert again.incident is not None
     assert again.incident.id != opened.incident.id
     assert again.incident.status is IncidentStatus.TRIAGING
+
+
+# --- B1: a stale group index must not crash or absorb alerts ---
+
+
+def _plant_stale_group(store: IncidentStore, incident_id: str) -> None:
+    """Point the group index at *incident_id*, as a drifted restore could."""
+    alert = normalize_generic(_generic())
+    store._active_by_group[alert.group_key] = incident_id
+
+
+def test_firing_alert_ignores_a_group_index_pointing_at_nothing():
+    store = IncidentStore()
+    _plant_stale_group(store, "missing-incident")
+    result = store.ingest(normalize_generic(_generic(fingerprint="new-fp")))
+    assert result.created is True
+    assert result.incident is not None
+    assert result.incident.status is IncidentStatus.TRIAGING
+
+
+def test_firing_alert_is_not_grouped_into_a_resolved_incident():
+    store = IncidentStore()
+    opened = store.ingest(normalize_generic(_generic()))
+    store.ingest(normalize_generic(_generic(status="resolved")))
+    assert opened.incident is not None
+    _plant_stale_group(store, opened.incident.id)
+    evidence_before = len(opened.incident.evidence)
+    result = store.ingest(normalize_generic(_generic(fingerprint="new-fp")))
+    assert result.created is True
+    assert result.incident is not None
+    assert result.incident.id != opened.incident.id
+    assert len(opened.incident.evidence) == evidence_before
+
+
+def test_resolved_alert_ignores_a_group_index_pointing_at_nothing():
+    store = IncidentStore()
+    _plant_stale_group(store, "missing-incident")
+    result = store.ingest(normalize_generic(_generic(status="resolved")))
+    assert result.incident is None
+    # The stale entry is gone, so the next firing opens cleanly.
+    again = store.ingest(normalize_generic(_generic(fingerprint="new-fp")))
+    assert again.created is True
+
+
+def test_resolved_alert_for_an_already_resolved_group_is_a_no_op():
+    store = IncidentStore()
+    opened = store.ingest(normalize_generic(_generic()))
+    store.ingest(normalize_generic(_generic(status="resolved")))
+    assert opened.incident is not None
+    _plant_stale_group(store, opened.incident.id)
+    result = store.ingest(
+        normalize_generic(_generic(status="resolved", fingerprint="other-fp"))
+    )
+    assert result.incident is None
+    assert opened.incident.status is IncidentStatus.RESOLVED

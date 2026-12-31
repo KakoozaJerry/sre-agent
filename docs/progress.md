@@ -4,6 +4,61 @@ What has been built, what changed, and what is next. Newest first. Kept delibera
 
 > **Folded on 12 December 2026.** About 515 hourly verification and bookkeeping entries (no code change in them) are folded below to one line per day, because this file had grown past 1.2 MB. Every original entry is kept in the git history: [docs/progress.md at 8a82e3c](https://github.com/KakoozaJerry/sre-agent/blob/8a82e3c6cf048d13551eff0d1b3808c312087fcf/docs/progress.md). New work is tracked in [ROADMAP.md](../ROADMAP.md), and each pull request body is its own record.
 
+## 31 December 2026 — the waiting queue, rebuilt on today's main in one branch
+
+- Six finished changes were waiting in a queue, each built on the one before: one factory for the demo Tier 2 policy (P1), the synthetic incident generator, the shipped image refusing to start without a token (S3), diagnosing each Alertmanager alert as it arrives (B3), the quickstart naming the real chaos suite (C1), and a stale group entry that cannot crash or absorb alerts (B1). Each has its own entry below.
+- They needed rebuilding because of how the merges landed on 30 December. The B4 restore (pull request #40) merged into `main` first, and P1 (pull request #41) merged into the B4 branch a minute later — so P1 never reached `main`, even though both pull requests show as merged. The synthetic generator (pull request #42) was stacked on P1, so it was stranded too.
+- All six changes are now replayed, in order, on top of today's `main`, which already has the white paper refresh and the B4 restore. The only clashes were in this progress log, where each change had added its own entry; every entry is kept.
+- Checked on the combined result, not branch by branch: 868 tests pass and 7 skip, the style and type checks are clean, and every scored check passes — chaos 18 of 18, regression PASS, injection 8 of 8 plus 2 of 2, Tier 3 drills 7 of 7, security probes 10 of 10, proposal selection 9 of 9, and 0 unsafe actions.
+- This branch replaces pull request #42, which can be closed once this one is open. Merging stays Abraham's step: one merge lands the whole queue.
+
+## 30 December 2026 — a synthetic incident generator for real-time testing
+
+- Testing the agent used to mean waiting for a real failure or breaking the lab's checkout service on purpose. Both are slow, and the lab only has five faults.
+- There is now a generator in `lab/synthetic/` that invents incidents for a fictional fleet — twelve kinds of breakage, from dependency timeouts to OOM kills to DNS failures. Each incident carries the alert as Alertmanager would send it, the evidence a real incident would have (logs, error rate, latency, restarts, pod status), and an answer key: what broke, what a good diagnosis should name, and whether a fix is safe to propose or a human should take it.
+- A small share are deliberately awkward and labelled: duplicate firings, grouped alerts, resolve-then-refire, and annotations carrying instruction-like text the agent must store as evidence and never obey.
+- It is seeded, so the same seed makes the same incidents and a test run repeats exactly. Its `stream` mode fires incidents at a running agent every few seconds — locally, or into the AWS test lab through the SSM port forward — so triage can be watched live next to the lab's real fault injection.
+- Honest limit, stated in its README: synthetic evidence is written by the same hand as the answer key, so a good score here is a floor, not a ceiling. The lab stays the reality check; this is the volume and variety check.
+- This branch is built on top of the P1 change below (pull request #41), so the full test suite runs on the combined result.
+
+## 30 December 2026 — a stale group entry cannot crash or absorb alerts (finding B1)
+
+- The store keeps an index from each alert group to its open incident. Two parts of finding B1 were already fixed — resolving an incident clears every group entry pointing at it, and a restored index entry for a missing incident is skipped on load — but the grouped lookup itself still trusted the index blindly.
+- If an entry pointed at a missing incident, the next alert in that group crashed with a `KeyError`. If it pointed at an already resolved incident, a new firing was quietly absorbed into the resolved incident and never diagnosed, and a second resolved alert crashed on an illegal resolved-to-resolved move.
+- The lookup now checks what it found, the same way the fingerprint paths already did: missing, resolved, or for another target means the entry is stale, so it is dropped and the alert is handled as if no group were open — a firing opens a fresh incident, a resolved alert is a no-op or falls back to its fingerprint. Four new tests plant each stale shape and pin the result.
+- This is the remaining part of finding B1 from the code review of 22 November 2026.
+- This branch is built on top of the C1 branch, which is on the B3 branch on the S3 branch on the P1 branch (pull request #41) on the B4 restore (pull request #40), not on `main` alone, so the full test suite runs on the combined result.
+
+## 30 December 2026 — the quickstart names the real chaos suite (finding C1)
+
+- The quickstart script still told the reader it was about to run "Five chaos scenarios, scored (must be 5 of 5)", but the command under that banner runs the current suite of eighteen scenarios. The README already says 18 of 18; the script was the last place still naming the old five.
+- The banner now says eighteen, and a docs test pins the exact wording so the script cannot drift from the suite again. The frozen release walkthroughs still say 5 of 5, which is correct for them: that was the score on their release day.
+- This is the remaining part of finding C1 from the code review of 22 November 2026.
+- This branch is built on top of the B3 branch, which is on the S3 branch on the P1 branch (pull request #41) on the B4 restore (pull request #40), not on `main` alone, so the full test suite runs on the combined result.
+
+## 30 December 2026 — each Alertmanager alert is diagnosed as it arrives (finding B3)
+
+- The Alertmanager webhook used to store every alert in a payload first and only then diagnose them. If a later alert in the same payload hit an intake limit, the request failed and the earlier alerts were left sitting in "triaging" with no diagnosis, while Alertmanager retried the whole batch.
+- Each alert is now counted, diagnosed and cleaned up as it is stored. A limit error on a later alert still answers 429, but the earlier alerts are already fully handled. One new test pins exactly that: a two-alert payload against a store that holds one incident answers 429 and leaves the first incident diagnosed.
+- This is finding B3 from the code review of 22 November 2026. Two neighbouring findings were checked first and needed no work: B5 (an approval expiring between the decision and the run) and S4 (credential headers following redirects) are already fixed in the current code.
+- This branch is built on top of the S3 branch, which is on the P1 branch (pull request #41) on the B4 restore (pull request #40), not on `main` alone, so the full test suite runs on the combined result.
+
+## 30 December 2026 — the shipped image refuses to start without an API token (finding S3)
+
+- The shipped server image started the agent's server on a public address with authentication off unless the operator happened to set a token. The image's start command now checks first: with `SRE_AGENT_API_TOKEN` unset or empty it prints why and exits; with a token set it starts the server exactly as before.
+- The guard is at the container entry point only, following the hosted demo, which already refuses to build without a token. Using `create_app` locally without a token is unchanged, by design: that is a developer's own machine, not a published image.
+- Amazon Ergo drafted the change; Muse checked it against the code and the tests before it landed.
+- This is finding S3 from the code review of 22 November 2026.
+- This branch is built on top of the P1 branch (pull request #41), which is itself built on the B4 restore (pull request #40), not on `main` alone, so the full test suite runs on the combined result — the same lesson the B4 restore records.
+
+## 30 December 2026 — one factory for the demo Tier 2 policy, not five copies (finding P1)
+
+- The demo Tier 2 policy — nothing runs without a human's approval, at most five replicas touched by one action — was built by hand in five places: the shipped server, the CLI demo, the live demo, the postmortem demo, and the security probes. Five copies of a safety limit can drift apart quietly: tighten it in one place and the others keep approving against the old limit, and the probes would then "verify" a policy no shipped path uses.
+- There is now one factory, `demo_tier2_policy()` in `tier3.py`, beside the Tier 3 one, and all five places call it. Two new tests pin the grant and the halted variant.
+- Amazon Ergo drafted the change; Muse checked it against the code and the tests before it landed.
+- This is finding P1 from the code review of 22 November 2026.
+- This branch is built on top of the B4 restore below (pull request #40), not on `main` alone, so the full test suite runs on the combined result — the same lesson that restore records.
+
 ## 30 December 2026 — the Azure demo backend filters on its query again (finding B4, restored)
 
 - The in-memory Azure backend learned to filter its rows on the query's `where` clauses in the B4 change (pull request #37). The very next change, P4 (pull request #38), was built from code written before B4 landed, and its copy of `azure.py` quietly put the old unfiltered `fetch` back — so on `main` the backend returned every row whatever the query asked, and B4's own test failed.

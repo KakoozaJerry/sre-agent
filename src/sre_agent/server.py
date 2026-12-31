@@ -238,6 +238,7 @@ from .runbooks import (
     build_action,
     demo_runbooks,
 )
+from .tier3 import demo_tier2_policy
 from .tools import ToolLayer, demo_tool_layer
 
 log = get_logger(__name__)
@@ -897,17 +898,21 @@ def create_app(
 
     @app.post("/webhooks/alertmanager", dependencies=guarded)
     def alertmanager_webhook(payload: AlertmanagerPayload) -> dict[str, object]:
+        # Each alert is counted, diagnosed and cleaned up as it is
+        # ingested, not after the whole payload. If a later alert
+        # hits an intake limit, the earlier ones are already fully
+        # handled instead of sitting in triaging while Alertmanager
+        # retries the batch (finding B3, 22 November 2026 review).
+        results = []
         try:
-            results = [
-                incident_store.ingest(alert)
-                for alert in normalize_alertmanager(payload)
-            ]
+            for alert in normalize_alertmanager(payload):
+                result = incident_store.ingest(alert)
+                results.append(result)
+                _count_alert(result)
+                diagnose_if_needed(result)
+                _forget_resolved(result)
         except IngestionLimitError as exc:
             raise HTTPException(status_code=429, detail=str(exc)) from exc
-        for result in results:
-            _count_alert(result)
-            diagnose_if_needed(result)
-            _forget_resolved(result)
         return {
             "received": len(results),
             "results": [_result_view(r) for r in results],
@@ -1315,10 +1320,6 @@ app = create_app(
     tool_layer=demo_tool_layer(),
     adapters=demo_adapter_sources(),
     memory=demo_incident_memory(),
-    approval_policy=EnvironmentPolicy(
-        environment="demo",
-        granted_tier=Tier.ACT_WITH_APPROVAL,
-        max_replicas_affected=5,
-    ),
+    approval_policy=demo_tier2_policy(),
     runbook_backend=_demo_backend,
 )

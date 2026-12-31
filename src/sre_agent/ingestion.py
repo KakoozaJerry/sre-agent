@@ -727,19 +727,18 @@ class IncidentStore:
                 )
                 return IngestResult(incident=incident, duplicate=True)
 
-        grouped_id = self._active_by_group.get(alert.group_key)
-        if grouped_id is not None:
-            incident = self._incidents[grouped_id]
-            if len(incident.evidence) >= self._max_evidence_per_incident:
+        grouped_incident = self._open_group_incident(alert)
+        if grouped_incident is not None:
+            if len(grouped_incident.evidence) >= self._max_evidence_per_incident:
                 raise IngestionLimitError(
-                    f"incident {incident.id} already holds "
+                    f"incident {grouped_incident.id} already holds "
                     f"{self._max_evidence_per_incident} evidence records; "
                     "grouped alert refused"
                 )
-            incident.add_evidence(self._evidence_for(alert))
-            self._incident_by_fingerprint[alert.fingerprint] = incident.id
-            log.info("alert grouped into incident %s", incident.id)
-            return IngestResult(incident=incident, grouped=True)
+            grouped_incident.add_evidence(self._evidence_for(alert))
+            self._incident_by_fingerprint[alert.fingerprint] = grouped_incident.id
+            log.info("alert grouped into incident %s", grouped_incident.id)
+            return IngestResult(incident=grouped_incident, grouped=True)
 
         if len(self._incidents) >= self._max_incidents:
             raise IngestionLimitError(
@@ -761,8 +760,35 @@ class IncidentStore:
         log.info("incident %s opened from %s alert", incident.id, alert.source)
         return IngestResult(incident=incident, created=True)
 
+    def _open_group_incident(self, alert: IncomingAlert) -> Incident | None:
+        """The open incident for this alert's group, if there is one.
+
+        The group index is restored from disk and can drift: an entry
+        may point at an incident that is gone, already resolved, or
+        for another target. Such an entry is stale — drop it and
+        report no open incident, the same guard the fingerprint
+        paths already apply, instead of trusting the index blindly
+        (finding B1).
+        """
+        grouped_id = self._active_by_group.get(alert.group_key)
+        if grouped_id is None:
+            return None
+        incident = self._incidents.get(grouped_id)
+        if (
+            incident is None
+            or incident.status is IncidentStatus.RESOLVED
+            or incident.target != alert.target
+        ):
+            del self._active_by_group[alert.group_key]
+            log.info(
+                "stale group entry for incident %s dropped", grouped_id
+            )
+            return None
+        return incident
+
     def _resolve(self, alert: IncomingAlert) -> IngestResult:
-        incident_id = self._active_by_group.get(alert.group_key)
+        group_incident = self._open_group_incident(alert)
+        incident_id = group_incident.id if group_incident is not None else None
         if incident_id is None:
             incident_id = self._incident_by_fingerprint.get(alert.fingerprint)
             if incident_id is not None:

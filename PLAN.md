@@ -297,7 +297,9 @@ This project is designed to be lifted straight onto a resume and into interviews
 
 ## 15. Operating loop
 
-From 12 December 2026 the hourly refinement pass is retired. Work is done by a daily review that follows [ROADMAP.md](ROADMAP.md): it picks the first open item, fixes it on its own branch with a test that fails first, runs every gate, and opens one draft pull request for Abraham to merge. It writes no verification-only commits and no log entries here; the pull request body is the record.
+Work follows [ROADMAP.md](ROADMAP.md) and the open code-review findings: each pass picks the next item that can be finished and checked in one sitting, builds it on a branch taken from today's `main`, runs every gate on the combined result, and opens one draft pull request for Abraham to merge. The pull request body is the record; plain-English history lives in [docs/progress.md](docs/progress.md).
+
+One merge rule, learned on 30 December 2026: when pull requests are stacked (one built on another's branch), merging the bottom one into `main` and then merging the next one into the bottom branch strands the next one — it shows as merged but never reaches `main`. After any stacked merge, check that the change is really on `main`; if it is not, replay the waiting queue onto today's `main` in one branch and run the full gates on that combined result before opening the replacement pull request.
 
 ## 16. Progress log
 

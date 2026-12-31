@@ -171,6 +171,9 @@ def test_quickstart_script_is_the_one_command_install() -> None:
         "sre-agent --version",
         "sre-agent diagnose",
         "sre-agent evaluate",
+        # Finding C1: the banner must name the suite the command
+        # actually runs (18 scenarios), not the old five.
+        "Eighteen chaos scenarios, scored (must be 18 of 18)",
         "set -eu",
         # The 2026-11-12 field report's two fixes: a leftover
         # .venv on an old Python is remade, not kept, and pip is
