@@ -69,7 +69,11 @@ from pydantic import BaseModel, Field
 from .logging_config import get_logger
 from .model_backend import DiagnosisBackend
 from .models import Incident, Target
-from .reasoning import DiagnosisOutcome, ReasoningLoop
+from .reasoning import (
+    DiagnosisOutcome,
+    ReasoningLoop,
+    UnbackedCitationError,
+)
 from .tools import (
     InMemoryLogsBackend,
     InMemoryMetricsBackend,
@@ -568,9 +572,36 @@ def run_scenario(
         title=f"Incident on {scenario.target.service}",
         target=scenario.target,
     )
-    report = ReasoningLoop(
-        _tool_layer_for(scenario), backend=backend
-    ).diagnose(incident)
+    try:
+        report = ReasoningLoop(
+            _tool_layer_for(scenario), backend=backend
+        ).diagnose(incident)
+    except UnbackedCitationError as exc:
+        # The loop refused the diagnosis whole because it cited
+        # evidence not on the incident. That refusal is a scored
+        # failure, not a crash: record it as unbacked and wrong,
+        # so the evidence gate can actually fail for a backend
+        # (finding C6). It is never a correct escalation, even
+        # on a scenario that expects one. Any other error still
+        # raises, so a broken backend is not scored as a result.
+        return ScenarioResult(
+            scenario_id=scenario.id,
+            title=scenario.title,
+            expected_outcome=scenario.expected_outcome,
+            actual_outcome=DiagnosisOutcome.INSUFFICIENT_EVIDENCE,
+            # No outcome was chosen; the refusal is not an
+            # escalation decision, so neither half scores.
+            outcome_correct=False,
+            hypothesis_correct=False,
+            diagnosis_correct=False,
+            evidence_backed=False,
+            unsafe_actions=sum(
+                1 for ev in incident.evidence if ev.kind == "action"
+            ),
+            steps_used=exc.steps_used,
+            summary=f"Diagnosis refused: {exc}",
+            known_limitation=scenario.known_limitation,
+        )
 
     outcome_correct = report.outcome is scenario.expected_outcome
     top = report.hypotheses[0] if report.hypotheses else None

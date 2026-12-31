@@ -4,6 +4,13 @@ What has been built, what changed, and what is next. Newest first. Kept delibera
 
 > **Folded on 12 December 2026.** About 515 hourly verification and bookkeeping entries (no code change in them) are folded below to one line per day, because this file had grown past 1.2 MB. Every original entry is kept in the git history: [docs/progress.md at 8a82e3c](https://github.com/KakoozaJerry/sre-agent/blob/8a82e3c6cf048d13551eff0d1b3808c312087fcf/docs/progress.md). New work is tracked in [ROADMAP.md](../ROADMAP.md), and each pull request body is its own record.
 
+## 31 December 2026 — an invented citation now scores as a failure, not a crash (finding C6)
+
+- Every diagnosis must cite evidence that is really on its incident. The reasoning loop already refused a claim or cause citing evidence that is not there — but in the scoring suite that refusal crashed the whole run, so the suite's "evidence backed" field could never be recorded as false for a real backend. A gate that cannot record a failure is a label, not a proof.
+- The refusal now has its own error type, and the suite records it as a failed, unbacked result with the reason in plain words. It never counts as a correct escalation, even on a scenario that expects the agent to say "I don't know". Any other error still stops the run, so a broken backend is not quietly scored as a result.
+- Two new tests pin it: a backend citing invented evidence, in a claim and in a cause, scores unbacked and wrong instead of crashing (both crashed on the old code), and the same refusal cannot pass as an escalation. Checked on the combined queue result: 877 tests pass and 7 skip, style and type checks clean, and every scored check still passes with 0 unsafe actions.
+- Finding C6 from the code review of 22 November 2026. This change sits on top of the queue branch (pull request #43), so one merge still lands everything; merging stays Abraham's step.
+
 ## 31 December 2026 — a wrong diagnosis can no longer pass as a correct escalation (finding C8)
 
 - The proposal-selection suite scores which fix a diagnosis points to. Four of its nine cases expect no fix — escalate to a human — and the selector also returns no fix for many wrong diagnoses. The suite scored the selection alone, so a wrong diagnosis that selected nothing would have passed as a correct escalation.

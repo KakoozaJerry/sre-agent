@@ -135,6 +135,23 @@ class DiagnosisOutcome(str, Enum):
     INSUFFICIENT_EVIDENCE = "insufficient_evidence"
 
 
+class UnbackedCitationError(ValueError):
+    """A claim or cause cited evidence not on the incident.
+
+    The diagnosis is refused whole. This is its own type, not a
+    plain ``ValueError``, so a caller that scores backends (the
+    evaluation suite) can record the refusal as a failed result
+    without also swallowing programming errors, which still
+    raise as themselves. ``steps_used`` carries how much of the
+    evidence plan ran before the refusal, so a scored failure
+    does not have to guess it.
+    """
+
+    def __init__(self, message: str, steps_used: int = 0) -> None:
+        super().__init__(message)
+        self.steps_used = steps_used
+
+
 class DiagnosisReport(BaseModel):
     """The full result of one run of the reasoning loop."""
 
@@ -531,12 +548,16 @@ class ReasoningLoop:
         for claim in claims:
             missing = [i for i in claim.evidence_ids if i not in known_ids]
             if missing:
-                raise ValueError(f"claim cites evidence not on the incident: {missing}")
+                raise UnbackedCitationError(
+                    f"claim cites evidence not on the incident: {missing}",
+                    steps_used=steps,
+                )
         for hyp in hypotheses:
             missing = [i for i in hyp.supporting_evidence if i not in known_ids]
             if missing:
-                raise ValueError(
-                    f"hypothesis cites evidence not on the incident: {missing}"
+                raise UnbackedCitationError(
+                    f"hypothesis cites evidence not on the incident: {missing}",
+                    steps_used=steps,
                 )
 
         if budget_exhausted or core_failed:

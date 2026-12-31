@@ -15,6 +15,8 @@ from sre_agent.evaluation import (
     run_evaluation,
     run_scenario,
 )
+from sre_agent.model_backend import BackendContext
+from sre_agent.models import DiagnosisClaim, Hypothesis
 from sre_agent.reasoning import DiagnosisOutcome
 
 EXPECTED_IDS = [
@@ -162,3 +164,73 @@ def test_rendered_report_states_scores_and_limits() -> None:
     assert "Known limitation:" in text
     assert "Not scored here" in text
     assert "proposal-selection" in text
+
+
+class _InventedCitationBackend:
+    """A backend that cites evidence that is not on the incident."""
+
+    name = "invented-citation"
+
+    def __init__(self, cite_in_claim: bool = False) -> None:
+        self._cite_in_claim = cite_in_claim
+
+    def reason(
+        self, context: BackendContext
+    ) -> tuple[list[DiagnosisClaim], list[Hypothesis]]:
+        if self._cite_in_claim:
+            return (
+                [
+                    DiagnosisClaim(
+                        statement="An observed fact.",
+                        evidence_ids=["no-such-evidence"],
+                        confidence=0.9,
+                    )
+                ],
+                [],
+            )
+        return (
+            [],
+            [
+                Hypothesis(
+                    statement="A possible cause.",
+                    supporting_evidence=["no-such-evidence"],
+                    confidence=0.9,
+                )
+            ],
+        )
+
+
+def test_invented_citation_scores_as_unbacked_not_a_crash() -> None:
+    # Finding C6: the loop refuses a diagnosis citing evidence
+    # that is not on the incident, but the suite must record
+    # that refusal as a failed, unbacked result. Before this,
+    # the refusal crashed the run, so evidence_backed could
+    # never be recorded as False by a real backend.
+    scenario = default_scenarios()[0]
+    for backend in (
+        _InventedCitationBackend(),
+        _InventedCitationBackend(cite_in_claim=True),
+    ):
+        result = run_scenario(scenario, backend=backend)
+        assert not result.evidence_backed
+        assert not result.diagnosis_correct
+        assert not result.hypothesis_correct
+        assert result.top_hypothesis is None
+        assert result.steps_used > 0
+        assert "not on the incident" in result.summary
+
+
+def test_invented_citation_cannot_pass_as_an_escalation() -> None:
+    # A refused diagnosis is not a correct "I don't know": even
+    # on a scenario expecting escalation with no hypothesis, an
+    # invented citation must score as wrong.
+    scenario = default_scenarios()[0].model_copy(
+        update={
+            "expected_outcome": DiagnosisOutcome.INSUFFICIENT_EVIDENCE,
+            "expected_top_hypothesis_contains": None,
+            "expected_cause_label": None,
+        }
+    )
+    result = run_scenario(scenario, backend=_InventedCitationBackend())
+    assert not result.evidence_backed
+    assert not result.diagnosis_correct
