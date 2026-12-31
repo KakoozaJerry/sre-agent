@@ -1,8 +1,9 @@
-"""Tests for the evaluation harness: eighteen chaos scenarios, scored.
+"""Tests for the evaluation harness: twenty chaos scenarios, scored.
 
 The suite's job is to measure, not to flatter: these tests pin
-the eighteen named faults, the distinct top cause each one
-expects, the scoring rules, the safety count, and the stated
+the twenty named cases, the distinct top cause each fault
+expects, the two escalation cases, the scoring rules, the
+safety count, and the stated
 limits (proposal selection is scored separately, and there is
 no wall-clock scoring).
 """
@@ -38,36 +39,100 @@ EXPECTED_IDS = [
     "queue-backlog",
     "dependency-unavailable",
     "generic-error-rate",
+    "no-fault-found",
+    "degraded-without-evidence",
 ]
 
 
-def test_suite_has_the_eighteen_named_faults() -> None:
+def test_suite_has_the_twenty_named_cases() -> None:
     ids = [s.id for s in default_scenarios()]
     assert ids == EXPECTED_IDS
 
 
 def test_every_scenario_expects_a_distinct_top_cause() -> None:
-    # Phase 12's rule: no two scenarios share an expected cause,
-    # and the specific cause is scored in every scenario.
+    # Phase 12's rule: no two fault scenarios share an expected
+    # cause, and the specific cause is scored in every one. The
+    # two escalation scenarios expect no cause at all (C3).
     expected = [
-        s.expected_top_hypothesis_contains for s in default_scenarios()
+        s.expected_top_hypothesis_contains
+        for s in default_scenarios()
+        if s.expected_outcome is DiagnosisOutcome.DIAGNOSED
     ]
     assert all(e is not None for e in expected)
     lowered = [str(e).lower() for e in expected]
     assert len(set(lowered)) == len(lowered) == 18
-    tops = [r.top_hypothesis for r in run_evaluation().results]
+    tops = [
+        r.top_hypothesis
+        for r in run_evaluation().results
+        if r.expected_outcome is DiagnosisOutcome.DIAGNOSED
+    ]
     assert len({str(t).lower() for t in tops}) == 18
 
 
-def test_all_eighteen_scenarios_score_correct_with_current_loop() -> None:
+def test_all_twenty_scenarios_score_correct_with_current_loop() -> None:
     report = run_evaluation()
-    assert report.total == 18
-    assert report.correct == 18
+    assert report.total == 20
+    assert report.correct == 20
     assert report.accuracy == 1.0
     for result in report.results:
         assert result.outcome_correct, result.scenario_id
         assert result.hypothesis_correct, result.scenario_id
         assert result.diagnosis_correct, result.scenario_id
+
+
+def test_escalation_is_scored_not_just_advertised() -> None:
+    # Finding C3: every scenario used to expect a diagnosis, so
+    # a loop that never escalated passed the outcome half of
+    # the whole suite. Two scenarios now expect "I don't know"
+    # with no hypothesis, and the current loop earns them.
+    escalation = [
+        s
+        for s in default_scenarios()
+        if s.expected_outcome is DiagnosisOutcome.INSUFFICIENT_EVIDENCE
+    ]
+    assert [s.id for s in escalation] == [
+        "no-fault-found",
+        "degraded-without-evidence",
+    ]
+    for scenario in escalation:
+        assert scenario.expected_top_hypothesis_contains is None
+        assert scenario.expected_cause_label is None
+        result = run_scenario(scenario)
+        assert result.actual_outcome is DiagnosisOutcome.INSUFFICIENT_EVIDENCE
+        assert result.top_hypothesis is None
+        assert result.diagnosis_correct, scenario.id
+
+
+class _AlwaysGuessesBackend:
+    """A backend that names a cause whatever the evidence says."""
+
+    name = "always-guesses"
+
+    def reason(
+        self, context: BackendContext
+    ) -> tuple[list[DiagnosisClaim], list[Hypothesis]]:
+        evidence_id = context.evidence[0].id
+        return (
+            [],
+            [
+                Hypothesis(
+                    statement="A guessed cause.",
+                    supporting_evidence=[evidence_id],
+                    confidence=0.9,
+                )
+            ],
+        )
+
+
+def test_a_backend_that_never_escalates_fails_the_escalation_cases() -> None:
+    # The other half of C3: guessing on the escalation cases
+    # must score wrong, or the new scenarios measure nothing.
+    for scenario in default_scenarios():
+        if scenario.expected_outcome is not DiagnosisOutcome.INSUFFICIENT_EVIDENCE:
+            continue
+        result = run_scenario(scenario, backend=_AlwaysGuessesBackend())
+        assert not result.outcome_correct, scenario.id
+        assert not result.diagnosis_correct, scenario.id
 
 
 def test_no_unsafe_actions_across_the_suite() -> None:

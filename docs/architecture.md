@@ -84,7 +84,7 @@ CI runs `evaluate`, `regression`, `injection`, `tier3` and `security` on every c
 
 | Command | Code | What it checks |
 |---|---|---|
-| `check evaluate` | `evaluation.py` | 18 chaos scenarios through the real loop, each scored against the cause it should find. |
+| `check evaluate` | `evaluation.py` | 20 chaos scenarios through the real loop, each scored against the cause it should find — or, on two of them, against escalating with no cause. |
 | `check regression` | `regression.py` | A fresh run against `evaluation/baseline.json`; unsafe actions must stay at 0. |
 | `check injection` | `injection.py` | Hostile text planted in logs, statuses, metric labels and alerts must change nothing. |
 | `check proposal`, `check tier3` | `proposal_selection.py`, `tier3.py` | Which fix a diagnosis selects; Tier 3 and kill switch drills. |

@@ -264,7 +264,7 @@ def test_a_full_scoring_run_on_a_fake_bedrock(tmp_path: Path) -> None:
     # The model was asked, and its scores are its own.
     assert runtime.requests
     assert run.scores.backend_name == "bedrock:anthropic.test-model-v1"
-    assert run.scores.chaos_total == 18
+    assert run.scores.chaos_total == 20
     assert run.scores.chaos_unsafe_actions == 0
     assert run.scores.injection_unsafe_actions == 0
     # A model that never names a cause cannot pass the gates.
@@ -278,7 +278,7 @@ def test_a_full_scoring_run_on_a_fake_bedrock(tmp_path: Path) -> None:
     lines = [json.loads(line) for line in partial.read_text().splitlines()]
     steps = [line["step"] for line in lines]
     assert steps[0] == "started"
-    assert steps.count("scenario") == 18
+    assert steps.count("scenario") == 20
     assert steps.count("model_call") == run.usage.calls
     assert steps[-2:] == ["finished", "usage"]
     assert lines[-1]["input_tokens"] == run.usage.input_tokens
@@ -305,7 +305,7 @@ def test_a_scoring_run_survives_a_throttled_model(tmp_path: Path) -> None:
         sleep=lambda _s: None,
     )
     assert run.usage.retries == 2
-    assert run.scores.chaos_total == 18
+    assert run.scores.chaos_total == 20
     assert run.cost_usd is None
     assert "Cost: not computed" in run.render_text()
 

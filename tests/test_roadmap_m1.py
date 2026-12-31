@@ -291,6 +291,25 @@ def test_a_resolved_alert_with_an_unknown_fingerprint_still_resolves():
         "__import__('os')",
         "run(['ls'], shell=True)",
         "import asyncio\nasyncio.create_subprocess_exec('ls')",
+        # Finding C11: the indirect routes — loading a forbidden
+        # module by name, reaching a function by name, and the
+        # modules that run code while loading data.
+        "import importlib\nimportlib.import_module('subprocess')",
+        "import importlib as il\nil.import_module('pty')",
+        "from importlib import import_module\nimport_module('ctypes')",
+        "from importlib import import_module as load\nload(name)",
+        "import importlib\nimportlib.import_module(name)",
+        "import os\ngetattr(os, 'system')('ls')",
+        "import os as o\ngetattr(o, 'execv')('ls', [])",
+        "import os\ngetattr(os, name)('ls')",
+        "getattr(module, 'Popen')(['ls'])",
+        "import os\nos.__dict__['system']('ls')",
+        "import os\nvars(os)['system']('ls')",
+        "import ctypes",
+        "from ctypes import CDLL",
+        "import pickle\npickle.loads(data)",
+        "import marshal",
+        "import shelve",
     ],
 )
 def test_shell_probe_catches(source: str):
@@ -305,6 +324,13 @@ def test_shell_probe_catches(source: str):
         "import re\nre.compile('x')",
         "import os\nos.path.join('a', 'b')",
         "from os import environ",
+        # Named and harmless: the name is in the source, where a
+        # reader can check it (the Bedrock client loads boto3 this
+        # way, and the file reader reads os flags this way).
+        "import importlib\nimportlib.import_module('boto3')",
+        "import os\ngetattr(os, 'O_NONBLOCK', 0)",
+        "getattr(status, field)",
+        "getattr(handler, 'response', None)",
     ],
 )
 def test_shell_probe_ignores_words_and_safe_calls(source: str):

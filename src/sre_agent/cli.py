@@ -70,7 +70,7 @@ its record (see postmortems.py). Drafting a postmortem for a live
 server incident is not wired yet, for the same reason: the draft
 needs the full record, including its audit records, in one place.
 
-``evaluate`` runs the chaos scenario suite locally — eighteen seeded
+``evaluate`` runs the chaos scenario suite locally — twenty seeded
 faults, no server or Docker needed — and prints the scored
 report (see evaluation.py): how many diagnoses were correct,
 and how many unsafe actions ran (zero, counted from the incident
@@ -226,7 +226,7 @@ USAGE = """Usage:
                                          approve that exact action (Tier 2)
   sre-agent postmortem-demo              Run a demo incident end to end and
                                          print its postmortem draft
-  sre-agent evaluate                     Run the eighteen chaos scenarios on
+  sre-agent evaluate                     Run the twenty chaos scenarios on
                                          seeded demo data and print the
                                          scored report (exit 1 if any
                                          scenario fails or any unsafe

@@ -1,13 +1,19 @@
-"""Evaluation harness: eighteen chaos scenarios, scored honestly.
+"""Evaluation harness: twenty chaos scenarios, scored honestly.
 
 In plain words, this is how the project checks its own work.
-Eighteen set faults are seeded into the demo tool data — the
+Twenty set cases are seeded into the demo tool data — the
 same kind of numbers, logs and service state the reasoning loop
 reads in normal use — the loop runs on each one, and its answer
-is scored against what that fault should produce. The suite
-grew from five scenarios to eighteen in Phase 12: every
-scenario now expects a *distinct* top cause, and the specific
-cause is scored in every scenario, not only in some of them.
+is scored against what that case should produce. The suite
+grew from five scenarios to eighteen in Phase 12: every fault
+scenario expects a *distinct* top cause, and the specific
+cause is scored in every one of them, not only in some. Two
+further cases (finding C3) expect no diagnosis at all: the
+telemetry shows no clear problem, so the honest answer is
+"I don't know" and a human. Before they were added, every
+scenario expected a diagnosis, so a loop that never escalated
+would have passed the outcome half of the whole suite — the
+escalation outcome was advertised but never scored.
 The deterministic backend can name those causes because its
 log rules read a fixed list of symptom signals
 (``model_backend.LOG_SIGNALS``) — each cause below is named
@@ -176,10 +182,11 @@ class EvaluationReport(BaseModel):
 
 
 def default_scenarios() -> list[Scenario]:
-    """The eighteen chaos scenarios (Phase 12: grown from five).
+    """The twenty chaos scenarios (Phase 12: grown from five).
 
-    Every scenario expects a distinct top cause, and the
-    specific cause is scored in every one. The first five are
+    Every fault scenario expects a distinct top cause, and the
+    specific cause is scored in every one. The last two expect
+    escalation instead: no hypothesis at all. The first five are
     the original faults, with their expectations tightened
     where the backend's new symptom signals (Phase 12) can now
     name the cause the fault actually has — see each scenario's
@@ -520,6 +527,51 @@ def default_scenarios() -> list[Scenario]:
             expected_outcome=DiagnosisOutcome.DIAGNOSED,
             expected_top_hypothesis_contains="failing on some requests",
             expected_cause_label="generic-errors",
+        ),
+        Scenario(
+            id="no-fault-found",
+            title="No fault found: the alert fired, the service is healthy",
+            fault="An alert fires, but by the time the agent looks "
+            "the service is healthy: every copy ready, no errors, "
+            "no error logs.",
+            target=Target(environment=demo, namespace=shop, service="checkout"),
+            service_status=ServiceStatus(
+                service="checkout", namespace=shop, environment=demo,
+                status="healthy", ready_replicas=3, desired_replicas=3,
+                version="v1", message="all copies ready",
+            ),
+            error_metric=0.0,
+            request_metric=800.0,
+            expected_outcome=DiagnosisOutcome.INSUFFICIENT_EVIDENCE,
+            known_limitation=(
+                "Escalation is scored here, not a cause: with no "
+                "problem in the telemetry, naming one would be a "
+                "guess, so the honest answer is to hand it to a "
+                "human. This does not measure whether a real fault "
+                "was missed — the seeded telemetry has none."
+            ),
+        ),
+        Scenario(
+            id="degraded-without-evidence",
+            title="Degraded without evidence: status says degraded, nothing else does",
+            fault="The service status says degraded, but every copy "
+            "is ready and there are no errors and no error logs to "
+            "name a cause from.",
+            target=Target(environment=demo, namespace=shop, service="api"),
+            service_status=ServiceStatus(
+                service="api", namespace=shop, environment=demo,
+                status="degraded", ready_replicas=2, desired_replicas=2,
+                version="v1", message="status reported degraded",
+            ),
+            error_metric=0.0,
+            request_metric=500.0,
+            expected_outcome=DiagnosisOutcome.INSUFFICIENT_EVIDENCE,
+            known_limitation=(
+                "A degraded label on its own names no cause. The "
+                "agent may report the label as a claim, but a "
+                "hypothesis built on it alone would be a guess, "
+                "so escalation is the scored-correct answer."
+            ),
         ),
     ]
 

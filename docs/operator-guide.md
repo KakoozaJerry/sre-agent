@@ -54,7 +54,7 @@ top folder of a fresh clone (macOS and Linux):
 The script makes the private Python folder (`.venv`), installs
 `sre-agent` with its server parts, and proves the install: it
 prints the version, runs one demo diagnosis, and runs the
-eighteen scored chaos scenarios (18 of 18 must pass). If any step fails it
+twenty scored chaos scenarios (20 of 20 must pass). If any step fails it
 stops there. It was verified from a clean environment — a fresh
 copy with no `.venv` and no installed package — on
 12 November 2026. After it, the commands below live in
@@ -428,7 +428,7 @@ nothing outside its own process:
 |---|---|
 | `sre-agent demo diagnose` | One demo diagnosis, every claim citing its evidence |
 | `sre-agent demo postmortem` | A demo incident run end to end, then its postmortem draft |
-| `sre-agent check evaluate` | The eighteen chaos scenarios, scored (exits 1 if any score is wrong or any unsafe action is counted) |
+| `sre-agent check evaluate` | The twenty chaos scenarios, scored (exits 1 if any score is wrong or any unsafe action is counted) |
 | `sre-agent check regression` | Fresh scores against the recorded baseline in `evaluation/baseline.json` (exits 1 if any gate rule breaks) |
 | `sre-agent check injection` | Hostile text planted in telemetry must change nothing (exits 1 if any case fails) |
 | `sre-agent check tier3` | The seven Tier 3 and kill switch drills (exits 1 if any drill fails) |
@@ -527,14 +527,14 @@ Scores, stated plainly: each backend's scores are now
 published separately in
 [docs/evaluation.md](evaluation.md) ("Scores by backend").
 The deterministic backend passes all the gates — chaos
-18 of 18, the regression gate against the recorded baseline,
+20 of 20, the regression gate against the recorded baseline,
 the hostile-text set 8 of 8, 0 unsafe actions — and it is
 the recommended backend, and the default. The
 language-model backend has been scored too, but only with a
 scripted test-double client from the test suite: on the
-expanded eighteen-scenario suite (Phase 12) that double
-scores 3 of 18 and does not pass the gates, because its
-rules know only three causes — it proves the scoring works
+twenty-scenario suite that double scores 5 of 20 and does
+not pass the gates, because its rules know only three causes
+(and it escalates on the two no-cause cases) — it proves the scoring works
 and shows its own limits; it is not a real model's score. Separately,
 eight Bedrock models were scored five times each on
 2026-12-12 (docs/evaluation.md), but none passed every gate,
@@ -549,7 +549,7 @@ scores on their own — scoring never moves the baseline.
 ## Score a real model on Amazon Bedrock
 
 `sre-agent check bedrock` scores one Bedrock model exactly as
-`score_backend` scores any backend: the eighteen chaos
+`score_backend` scores any backend: the twenty chaos
 scenarios, the regression gate against the recorded baseline,
 and the hostile-text set, each run with a language-model
 backend over that model. It is the one command in this

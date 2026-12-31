@@ -248,7 +248,7 @@ def test_a_full_scoring_run_through_the_harness(
         partial_path=tmp_path / "run.jsonl", runtime_client=runtime, max_tokens=700,
         sleep=lambda _s: None,
     )
-    assert run.scores.chaos_total == 18
+    assert run.scores.chaos_total == 20
     assert run.usage.retries == 1  # the throttle was retried through the harness
     assert run.usage.calls == len(bedrock.calls) - 1
     # Every real prompt fits well inside the lab's 12,000-character cap.
