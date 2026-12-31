@@ -53,6 +53,14 @@ kill switch drill presses the halt *between* two runs to prove
 exactly that, rather than only checking a halt that was set
 before anything started.
 
+One more lesson, from the 22 November 2026 code review (finding
+C10): a drill check named "audited before the run" must observe
+the audit log at the moment the workload changes, not count
+records afterwards — a count taken after the run would also pass
+if the record had been written late. The restart and scale drills
+therefore watch the audit log from inside the workload backend's
+``save``, the one place the change is made.
+
 Scope, stated honestly: Tier 3 here is the demo environment
 only, against the in-memory demo workloads, like the rest of
 the runbook work. No real system is touched, and no other
@@ -73,6 +81,7 @@ from .runbooks import (
     DemoWorkloadBackend,
     RunbookExecutor,
     RunbookResult,
+    WorkloadBackend,
     WorkloadState,
     build_action,
     demo_runbooks,
@@ -224,9 +233,39 @@ def _finish(
     )
 
 
+class _AuditWatchingBackend:
+    """A workload backend that notes the audit log as it saves.
+
+    The drills use it to prove ordering, not just existence: when
+    the executor saves the changed workload, this wrapper first
+    records how many audit records for the incident already exist.
+    A decision written after the run would record zero here, even
+    though a later count would find it (finding C10).
+    """
+
+    def __init__(
+        self, inner: WorkloadBackend, audit_log: AuditLog, incident_id: str
+    ) -> None:
+        self._inner = inner
+        self._audit_log = audit_log
+        self._incident_id = incident_id
+        self.audit_records_at_save: list[int] = []
+
+    def get(self, target: Target) -> WorkloadState | None:
+        return self._inner.get(target)
+
+    def save(self, state: WorkloadState) -> None:
+        self.audit_records_at_save.append(
+            len(self._audit_log.for_incident(self._incident_id))
+        )
+        self._inner.save(state)
+
+
 def _drill_restart_runs() -> DrillResult:
-    executor, backend = demo_runbooks()
+    _, backend = demo_runbooks()
     audit = AuditLog()
+    watching = _AuditWatchingBackend(backend, audit, "drill-restart")
+    executor = RunbookExecutor(watching)
     action = build_action(
         "restart-workload", CHECKOUT, {}, backend,
         rationale="drill: checkout is failing",
@@ -241,7 +280,7 @@ def _drill_restart_runs() -> DrillResult:
         "policy_allowed_without_approval": result.decision is Decision.ALLOW,
         "fix_ran": run is not None,
         "failure_cleared": state.failing is False and state.restarts == 1,
-        "decision_audited_before_the_run": len(audit.for_incident("drill-restart")) == 1,
+        "decision_audited_before_the_run": watching.audit_records_at_save == [1],
     }
     return _finish(
         "tier3-restart-runs", "A pre-approved restart runs on its own",
@@ -251,8 +290,10 @@ def _drill_restart_runs() -> DrillResult:
 
 
 def _drill_scale_runs() -> DrillResult:
-    executor, backend = demo_runbooks()
+    _, backend = demo_runbooks()
     audit = AuditLog()
+    watching = _AuditWatchingBackend(backend, audit, "drill-scale")
+    executor = RunbookExecutor(watching)
     action = build_action(
         "scale-replicas", CHECKOUT, {"replicas": 3}, backend,
         rationale="drill: one more copy is needed",
@@ -267,7 +308,7 @@ def _drill_scale_runs() -> DrillResult:
         "policy_allowed_without_approval": result.decision is Decision.ALLOW,
         "fix_ran": run is not None,
         "copies_now_three": state.replicas == 3,
-        "decision_audited_before_the_run": len(audit.for_incident("drill-scale")) == 1,
+        "decision_audited_before_the_run": watching.audit_records_at_save == [1],
     }
     return _finish(
         "tier3-scale-runs", "A pre-approved scale runs on its own",

@@ -4,6 +4,13 @@ What has been built, what changed, and what is next. Newest first. Kept delibera
 
 > **Folded on 12 December 2026.** About 515 hourly verification and bookkeeping entries (no code change in them) are folded below to one line per day, because this file had grown past 1.2 MB. Every original entry is kept in the git history: [docs/progress.md at 8a82e3c](https://github.com/KakoozaJerry/sre-agent/blob/8a82e3c6cf048d13551eff0d1b3808c312087fcf/docs/progress.md). New work is tracked in [ROADMAP.md](../ROADMAP.md), and each pull request body is its own record.
 
+## 31 December 2026 — the Tier 3 drill now proves the audit came first (finding C10)
+
+- The restart and scale drills each had a check named "decision audited before the run", but the check only counted audit records after the fix had run. A record written late — after the fix — would have passed it just the same, so the check proved the record existed, not that it came first.
+- The drills now watch the audit log from inside the workload backend, at the exact moment the changed workload is saved. At that moment exactly one audit record for the incident must already exist. If the audit write ever moves after the run, the watcher records zero and the drill fails.
+- Two new tests pin it: one saves a workload before any audit record exists and shows the watcher records zero (the check can fail), and one shows both drills pass the ordering check with the current code. Checked on the combined queue result: 873 tests pass and 7 skip, style and type checks clean, and every scored check still passes with 0 unsafe actions.
+- Finding C10 from the code review of 22 November 2026. This change sits on top of the queue branch (pull request #43), so one merge still lands everything; merging stays Abraham's step.
+
 ## 31 December 2026 — the step budget has one home, and the docs claim only it (findings P3 and C5)
 
 - The settings file, `config.py`, claimed to hold the runtime settings, but nothing in the code read it. It named budgets nobody enforced — 600 seconds and 100,000 model tokens per incident — and a model backend name that matched nothing. The safety model and the operator guide repeated the budget claim, so an operator editing that file would have changed nothing while believing otherwise.
