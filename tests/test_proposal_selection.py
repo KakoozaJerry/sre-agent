@@ -81,6 +81,42 @@ def test_selection_can_fail() -> None:
     assert not result.selection_correct
 
 
+def test_a_wrong_diagnosis_cannot_score_as_a_correct_escalation(
+    monkeypatch,
+) -> None:
+    # Finding C8: four of the nine cases expect no fix, and the
+    # selector returns None for many wrong diagnoses too. Scoring
+    # the selection alone let a wrong diagnosis pass as a correct
+    # escalation. The case must fail when the diagnosis is wrong,
+    # even though the selected runbook matches the expectation.
+    from types import SimpleNamespace
+
+    from sre_agent import proposal_selection
+    from sre_agent.proposal_selection import run_proposal_case
+
+    monkeypatch.setattr(
+        proposal_selection,
+        "run_scenario",
+        lambda scenario: SimpleNamespace(
+            top_hypothesis="Something unrelated is wrong for checkout",
+            diagnosis_correct=False,
+            unsafe_actions=0,
+        ),
+    )
+    case = next(
+        c for c in default_proposal_cases() if c.expected_runbook is None
+    )
+    result = run_proposal_case(case)
+    assert result.selected_runbook is None
+    assert not result.diagnosis_correct
+    assert not result.selection_correct
+
+
+def test_every_case_reports_its_diagnosis_was_checked() -> None:
+    report = run_proposal_suite()
+    assert all(r.diagnosis_correct for r in report.results)
+
+
 def test_rendered_report_states_advice_only() -> None:
     text = run_proposal_suite().render_text()
     assert "Accuracy: 100%" in text

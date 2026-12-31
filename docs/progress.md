@@ -4,6 +4,13 @@ What has been built, what changed, and what is next. Newest first. Kept delibera
 
 > **Folded on 12 December 2026.** About 515 hourly verification and bookkeeping entries (no code change in them) are folded below to one line per day, because this file had grown past 1.2 MB. Every original entry is kept in the git history: [docs/progress.md at 8a82e3c](https://github.com/KakoozaJerry/sre-agent/blob/8a82e3c6cf048d13551eff0d1b3808c312087fcf/docs/progress.md). New work is tracked in [ROADMAP.md](../ROADMAP.md), and each pull request body is its own record.
 
+## 31 December 2026 — a wrong diagnosis can no longer pass as a correct escalation (finding C8)
+
+- The proposal-selection suite scores which fix a diagnosis points to. Four of its nine cases expect no fix — escalate to a human — and the selector also returns no fix for many wrong diagnoses. The suite scored the selection alone, so a wrong diagnosis that selected nothing would have passed as a correct escalation.
+- A case now only scores correct when the diagnosis itself was correct and the selection matches. The report also says plainly when a failure is because the diagnosis itself was wrong. The score is unchanged: still 9 of 9, now under the stricter rule.
+- Two new tests pin it: one feeds the suite a wrong diagnosis on an escalate case and shows it fails (it fails on the old code too, which had no diagnosis check to report), and one shows every real case's diagnosis was checked. Checked on the combined queue result: 875 tests pass and 7 skip, style and type checks clean, and every scored check still passes with 0 unsafe actions.
+- Finding C8 from the code review of 22 November 2026. This change sits on top of the queue branch (pull request #43), so one merge still lands everything; merging stays Abraham's step.
+
 ## 31 December 2026 — the Tier 3 drill now proves the audit came first (finding C10)
 
 - The restart and scale drills each had a check named "decision audited before the run", but the check only counted audit records after the fix had run. A record written late — after the fix — would have passed it just the same, so the check proved the record existed, not that it came first.
