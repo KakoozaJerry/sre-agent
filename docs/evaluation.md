@@ -237,7 +237,7 @@ Sanitized scores, token counts, stop reasons and the not-scored list are in `eva
 
 ## What is not scored yet — and why
 
-- **Confirmation of a named cause by a dedicated tool.** The loop has no disk tool, no config tool, and no deploy tool. For disk fill, config error, and bad deploy the specific cause is now scored, but it is named from error-log wording, not measured by a tool. Each of those scenarios states this limit in its own record, and the printed report repeats it.
+- **Confirmation of a named cause by a dedicated tool.** Sixteen of the eighteen fault causes are named from error-log wording — the fifteen symptom signals in `LOG_SIGNALS` plus the older timeout signal — and the loop has no dedicated tool for any of them: no disk tool, no config tool, no deploy tool, and none for the other thirteen either. The specific cause is scored, but it is named from what the logs state, not measured. Each of those sixteen scenarios states this limit in its own record, and the printed report repeats it. Only pod kill (ready copies) and generic error rate (the error counter) rest on a measured number. There is also no held-out or paraphrased telemetry yet: the seeded logs contain the trigger wording the signals look for, so the suite measures naming a stated symptom, not recognising one described in new words.
 - **Faults in the live demo.** The scenarios seed the same in-memory tool data the loop reads in tests. Running the same faults through the Docker demo end to end is later work (Phase 12's live-Prometheus item) and is not claimed here.
 
 ## Phase 3 is complete; Phase 12 is growing it

@@ -4,6 +4,13 @@ What has been built, what changed, and what is next. Newest first. Kept delibera
 
 > **Folded on 12 December 2026.** About 515 hourly verification and bookkeeping entries (no code change in them) are folded below to one line per day, because this file had grown past 1.2 MB. Every original entry is kept in the git history: [docs/progress.md at 8a82e3c](https://github.com/KakoozaJerry/sre-agent/blob/8a82e3c6cf048d13551eff0d1b3808c312087fcf/docs/progress.md). New work is tracked in [ROADMAP.md](../ROADMAP.md), and each pull request body is its own record.
 
+## 31 December 2026 — sixteen causes rest on log wording, not three (finding C4)
+
+- The evaluation page said three causes — disk fill, config error and bad deploy — are named from error-log wording with no dedicated tool behind them. That was true when those three were first scored, and then the list grew without the sentence following it: the deterministic backend now names fifteen causes from a fixed list of symptom signals in the logs, plus the older timeout signal. Sixteen of the eighteen fault causes rest on what the logs state. Only pod kill (ready copies) and generic error rate (the error counter) rest on a measured number.
+- Now every one of those sixteen scenarios states the limit in its own record, so the printed report repeats it case by case instead of only for the original three. The evaluation page says sixteen, names the two measured exceptions, and adds the next honest limit: there is no held-out or paraphrased telemetry yet — the seeded logs contain the trigger wording the signals look for, so the suite measures naming a stated symptom, not recognising one described in new words.
+- A test counts the stated limitations against the signal list itself, so adding a new signal without stating its limit fails the suite instead of quietly understating it again.
+- Checked on the combined queue result: 901 tests pass and 7 skip, style and type checks clean, chaos 20 of 20, regression PASS, injection, proposal selection, Tier 3 and security probes all pass, and 0 unsafe actions. This sits on top of the queue branch (pull request #43); one merge still lands everything, and merging stays Abraham's step.
+
 ## 31 December 2026 — a failure is no longer scored as an honest "I don't know"
 
 - Yesterday's escalation cases exposed this, and the entry below stated it plainly rather than hiding it: for a language-model backend, a broken client returned no claims and no causes, which the loop reported as escalation — so a broken client scored the two escalation cases by failing, 2 of 20, while failing every gate. Restraint and breakdown looked the same in the report.

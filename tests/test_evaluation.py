@@ -16,7 +16,7 @@ from sre_agent.evaluation import (
     run_evaluation,
     run_scenario,
 )
-from sre_agent.model_backend import BackendContext, LanguageModelBackend
+from sre_agent.model_backend import LOG_SIGNALS, BackendContext, LanguageModelBackend
 from sre_agent.models import DiagnosisClaim, Hypothesis
 from sre_agent.reasoning import DiagnosisOutcome
 
@@ -202,6 +202,18 @@ def test_tool_less_causes_carry_a_stated_limitation() -> None:
     assert "no disk tool" in by_id["disk-fill"].known_limitation
     assert "no config tool" in by_id["config-error"].known_limitation
     assert "no deploy tool" in by_id["bad-deploy"].known_limitation
+    # Finding C4: those three are not the only ones. Every
+    # LOG_SIGNALS cause, plus the older timeout signal, rests
+    # on log wording — sixteen of the eighteen fault causes —
+    # and each must state it. Only pod-kill (ready copies) and
+    # generic-error-rate (the error counter) rest on a number.
+    log_wording = [
+        r for r in by_id.values()
+        if "named from error-log wording" in r.known_limitation
+    ]
+    assert len(log_wording) == len(LOG_SIGNALS) + 1 == 16
+    measured = {"pod-kill", "generic-error-rate"}
+    assert measured.isdisjoint(r.scenario_id for r in log_wording)
 
 
 def test_scoring_can_fail_an_answer() -> None:

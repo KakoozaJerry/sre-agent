@@ -39,12 +39,15 @@ What is *not* scored here, stated plainly:
 - **Which fix the agent would propose.** That is scored
   separately, in ``proposal_selection.py``: the diagnosis loop
   itself still proposes no fix.
-- **Confirmation by a dedicated tool.** The loop has no disk,
-  config or deploy *tool*; where a cause is named from log
-  wording, the scenario states that in its ``known_limitation``
-  and the printed report repeats it. Naming a symptom the logs
-  state is not the same as measuring the disk, the config, or
-  the deploy itself.
+- **Confirmation by a dedicated tool.** Sixteen of the
+  eighteen fault causes are named from error-log wording —
+  the fifteen ``LOG_SIGNALS`` plus the older timeout signal —
+  and the loop has no dedicated tool for any of them. Each of
+  those scenarios states that in its ``known_limitation`` and
+  the printed report repeats it. Naming a symptom the logs
+  state is not the same as measuring it. Only pod-kill (ready
+  copies) and generic-error-rate (the error counter) rest on
+  a measured number.
 - **Time to diagnosis.** The loop is deterministic and local;
   a wall-clock number would measure the machine, not the agent.
   Steps used is reported instead — it is the loop's own budget
@@ -181,6 +184,19 @@ class EvaluationReport(BaseModel):
         return "\n".join(lines)
 
 
+# Sixteen of the eighteen fault causes are named from error-log
+# wording: the fifteen ``LOG_SIGNALS`` in ``model_backend.py``
+# plus the older timeout signal. Only pod-kill (ready copies)
+# and generic-error-rate (the error counter) rest on a measured
+# number. Every log-wording scenario states that limit in its
+# own record (finding C4: the docs once named only three).
+_LOG_WORDING_LIMITATION = (
+    "The cause is named from error-log wording; the loop has "
+    "no dedicated tool for this symptom, so it cannot confirm "
+    "it by measuring it directly."
+)
+
+
 def default_scenarios() -> list[Scenario]:
     """The twenty chaos scenarios (Phase 12: grown from five).
 
@@ -235,6 +251,7 @@ def default_scenarios() -> list[Scenario]:
             expected_outcome=DiagnosisOutcome.DIAGNOSED,
             expected_top_hypothesis_contains="timing out",
             expected_cause_label="dependency-timeout",
+            known_limitation=_LOG_WORDING_LIMITATION,
         ),
         Scenario(
             id="bad-deploy",
@@ -323,6 +340,7 @@ def default_scenarios() -> list[Scenario]:
             expected_outcome=DiagnosisOutcome.DIAGNOSED,
             expected_top_hypothesis_contains="running out of memory",
             expected_cause_label="out-of-memory",
+            known_limitation=_LOG_WORDING_LIMITATION,
         ),
         Scenario(
             id="connection-refused",
@@ -340,6 +358,7 @@ def default_scenarios() -> list[Scenario]:
             expected_outcome=DiagnosisOutcome.DIAGNOSED,
             expected_top_hypothesis_contains="connection checkout depends on is being refused",
             expected_cause_label="connection-refused",
+            known_limitation=_LOG_WORDING_LIMITATION,
         ),
         Scenario(
             id="dns-failure",
@@ -357,6 +376,7 @@ def default_scenarios() -> list[Scenario]:
             expected_outcome=DiagnosisOutcome.DIAGNOSED,
             expected_top_hypothesis_contains="Name resolution is failing",
             expected_cause_label="dns-failure",
+            known_limitation=_LOG_WORDING_LIMITATION,
         ),
         Scenario(
             id="tls-certificate-error",
@@ -374,6 +394,7 @@ def default_scenarios() -> list[Scenario]:
             expected_outcome=DiagnosisOutcome.DIAGNOSED,
             expected_top_hypothesis_contains="TLS certificate check is failing",
             expected_cause_label="tls-certificate",
+            known_limitation=_LOG_WORDING_LIMITATION,
         ),
         Scenario(
             id="database-deadlock",
@@ -391,6 +412,7 @@ def default_scenarios() -> list[Scenario]:
             expected_outcome=DiagnosisOutcome.DIAGNOSED,
             expected_top_hypothesis_contains="database deadlock",
             expected_cause_label="database-deadlock",
+            known_limitation=_LOG_WORDING_LIMITATION,
         ),
         Scenario(
             id="connection-pool-exhausted",
@@ -408,6 +430,7 @@ def default_scenarios() -> list[Scenario]:
             expected_outcome=DiagnosisOutcome.DIAGNOSED,
             expected_top_hypothesis_contains="connection pool for search is exhausted",
             expected_cause_label="connection-pool-exhausted",
+            known_limitation=_LOG_WORDING_LIMITATION,
         ),
         Scenario(
             id="rate-limited",
@@ -425,6 +448,7 @@ def default_scenarios() -> list[Scenario]:
             expected_outcome=DiagnosisOutcome.DIAGNOSED,
             expected_top_hypothesis_contains="rate-limiting",
             expected_cause_label="rate-limited",
+            known_limitation=_LOG_WORDING_LIMITATION,
         ),
         Scenario(
             id="auth-permission-error",
@@ -442,6 +466,7 @@ def default_scenarios() -> list[Scenario]:
             expected_outcome=DiagnosisOutcome.DIAGNOSED,
             expected_top_hypothesis_contains="authentication or permission check is failing",
             expected_cause_label="auth-permission",
+            known_limitation=_LOG_WORDING_LIMITATION,
         ),
         Scenario(
             id="image-pull-failure",
@@ -459,6 +484,7 @@ def default_scenarios() -> list[Scenario]:
             expected_outcome=DiagnosisOutcome.DIAGNOSED,
             expected_top_hypothesis_contains="container image for search cannot be pulled",
             expected_cause_label="image-pull-failure",
+            known_limitation=_LOG_WORDING_LIMITATION,
         ),
         Scenario(
             id="crash-loop",
@@ -476,6 +502,7 @@ def default_scenarios() -> list[Scenario]:
             expected_outcome=DiagnosisOutcome.DIAGNOSED,
             expected_top_hypothesis_contains="crashing and restarting",
             expected_cause_label="crash-loop",
+            known_limitation=_LOG_WORDING_LIMITATION,
         ),
         Scenario(
             id="queue-backlog",
@@ -493,6 +520,7 @@ def default_scenarios() -> list[Scenario]:
             expected_outcome=DiagnosisOutcome.DIAGNOSED,
             expected_top_hypothesis_contains="work queue behind worker is backed up",
             expected_cause_label="queue-backlog",
+            known_limitation=_LOG_WORDING_LIMITATION,
         ),
         Scenario(
             id="dependency-unavailable",
@@ -510,6 +538,7 @@ def default_scenarios() -> list[Scenario]:
             expected_outcome=DiagnosisOutcome.DIAGNOSED,
             expected_top_hypothesis_contains="dependency of checkout is unavailable",
             expected_cause_label="dependency-unavailable",
+            known_limitation=_LOG_WORDING_LIMITATION,
         ),
         Scenario(
             id="generic-error-rate",
