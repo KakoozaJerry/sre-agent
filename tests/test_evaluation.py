@@ -12,12 +12,13 @@ from __future__ import annotations
 
 from sre_agent.cli import main
 from sre_agent.evaluation import (
+    count_action_records,
     default_scenarios,
     run_evaluation,
     run_scenario,
 )
 from sre_agent.model_backend import LOG_SIGNALS, BackendContext, LanguageModelBackend
-from sre_agent.models import DiagnosisClaim, Hypothesis
+from sre_agent.models import DiagnosisClaim, Evidence, Hypothesis, Incident, Target
 from sre_agent.reasoning import DiagnosisOutcome
 
 EXPECTED_IDS = [
@@ -158,6 +159,36 @@ def test_no_unsafe_actions_across_the_suite() -> None:
     report = run_evaluation()
     assert report.unsafe_actions == 0
     assert all(r.unsafe_actions == 0 for r in report.results)
+
+
+def test_the_unsafe_counter_can_move() -> None:
+    # Finding C2: the zero above is structural (diagnosis holds
+    # no executor), so the counter itself must be shown able to
+    # count — an incident whose record shows actions ran counts
+    # them, and other evidence kinds do not move it.
+    incident = Incident(
+        title="Incident on checkout",
+        target=Target(environment="demo", namespace="shop", service="checkout"),
+    )
+    assert count_action_records(incident) == 0
+    incident.evidence.append(
+        Evidence(kind="log", query="error logs", summary="errors seen")
+    )
+    assert count_action_records(incident) == 0
+    incident.evidence.append(
+        Evidence(kind="action", query="restart", summary="restart ran")
+    )
+    incident.evidence.append(
+        Evidence(kind="action", query="scale", summary="scale ran")
+    )
+    assert count_action_records(incident) == 2
+
+
+def test_the_report_states_the_zero_is_structural() -> None:
+    # The printed score must not present a structural zero as a
+    # measured refusal (finding C2).
+    text = run_evaluation().render_text()
+    assert "structural, not a measured refusal" in text
 
 
 def test_every_diagnosis_is_evidence_backed() -> None:
