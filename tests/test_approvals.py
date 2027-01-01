@@ -18,6 +18,7 @@ from sre_agent.approvals import (
     approve_pending,
     create_pending,
     execute_approved,
+    route_proposal,
 )
 from sre_agent.audit import AuditLog, evaluate_and_audit, parameters_hash
 from sre_agent.cli import main
@@ -297,3 +298,79 @@ def test_an_approval_cannot_outgrow_the_blast_radius_limit() -> None:
     assert grant.used
     state = backend.get(CHECKOUT)
     assert state is not None and state.version == "v2" and state.replicas == 5
+
+
+# --- the one proposal path (route_proposal, finding P2) ---
+
+
+def _routed(policy, audit=None, **kwargs):
+    executor, backend = demo_runbooks()
+    action = build_action(
+        "restart-workload", CHECKOUT, {}, backend, rationale="checkout is failing"
+    )
+    log = audit if audit is not None else AuditLog()
+    outcome = route_proposal(
+        action,
+        policy=policy,
+        audit_log=log,
+        incident_id="inc-1",
+        incident_target=CHECKOUT,
+        executor=executor,
+        **kwargs,
+    )
+    return outcome, backend, log
+
+
+def test_route_proposal_holds_a_tier2_fix_for_a_human() -> None:
+    outcome, backend, log = _routed(TIER2)
+    assert outcome.result.decision is Decision.REQUIRE_APPROVAL
+    assert outcome.pending is not None and outcome.pending_created
+    assert outcome.run_result is None
+    assert backend.get(CHECKOUT).restarts == 0
+    assert [r.decision for r in log.records] == ["require_approval"]
+
+
+def test_route_proposal_runs_an_allowed_fix_and_audits_first() -> None:
+    outcome, backend, log = _routed(demo_tier3_policy())
+    assert outcome.result.decision is Decision.ALLOW
+    assert outcome.run_result is not None and outcome.pending is None
+    assert backend.get(CHECKOUT).restarts == 1
+    assert [r.decision for r in log.records] == ["allow"]
+
+
+def test_route_proposal_holds_a_model_fix_even_when_allowed() -> None:
+    outcome, backend, log = _routed(demo_tier3_policy(), requires_human=True)
+    assert outcome.result.decision is Decision.REQUIRE_APPROVAL
+    assert outcome.pending is not None and outcome.pending.requires_human
+    assert outcome.run_result is None
+    assert backend.get(CHECKOUT).restarts == 0
+    # The audit log records the held decision, not the raw allow.
+    assert [r.decision for r in log.records] == ["require_approval"]
+    assert "language model" in outcome.result.reason
+
+
+def test_route_proposal_with_pendings_off_holds_nothing() -> None:
+    outcome, backend, log = _routed(TIER2, pendings_allowed=False)
+    assert outcome.result.decision is Decision.REQUIRE_APPROVAL
+    assert outcome.pending is None and not outcome.pending_created
+    assert backend.get(CHECKOUT).restarts == 0
+    assert len(log.records) == 1
+
+
+def test_route_proposal_reuses_a_held_pending() -> None:
+    held, _, _, _ = _pending()
+    outcome, _, _ = _routed(TIER2, reuse_pending=lambda: held)
+    assert outcome.pending is held and not outcome.pending_created
+
+
+def test_every_proposer_routes_through_route_proposal() -> None:
+    # Finding P2: the proposal path existed three times and the
+    # copies had diverged. Pin the single path in the source so
+    # a fourth copy cannot quietly appear.
+    from pathlib import Path
+
+    src = Path(__file__).resolve().parents[1] / "src" / "sre_agent"
+    for name in ("server.py", "model_proposals.py", "tier3.py"):
+        text = (src / name).read_text()
+        assert "route_proposal(" in text, name
+        assert "evaluate_and_audit(" not in text, name

@@ -73,7 +73,8 @@ from __future__ import annotations
 
 from pydantic import BaseModel, Field
 
-from .audit import AuditLog, evaluate_and_audit
+from .approvals import route_proposal
+from .audit import AuditLog
 from .logging_config import get_logger
 from .models import Target
 from .policy import Decision, EnvironmentPolicy, PolicyResult, ProposedAction, Tier, evaluate
@@ -152,13 +153,19 @@ def execute_tier3(
     nothing, and the decision is returned so the caller can
     route it honestly (for approval, through the Tier 2 flow).
     """
-    result = evaluate_and_audit(
-        action, policy, audit_log,
-        incident_id=incident_id, incident_target=incident_target,
+    # The one proposal path (approvals.route_proposal), with
+    # pendings off: a decision that needs a human is returned
+    # for the caller to route through Tier 2, never held here.
+    routed = route_proposal(
+        action,
+        policy=policy,
+        audit_log=audit_log,
+        incident_id=incident_id,
+        incident_target=incident_target,
+        executor=executor,
+        pendings_allowed=False,
     )
-    if result.decision is not Decision.ALLOW:
-        return result, None
-    return result, executor.execute(action, result)
+    return routed.result, routed.run_result
 
 
 class DrillResult(BaseModel):

@@ -37,6 +37,8 @@ acted on — and nothing here claims otherwise.
 from __future__ import annotations
 
 import uuid
+from collections.abc import Callable
+from dataclasses import dataclass
 from datetime import UTC, datetime, timedelta
 
 from pydantic import BaseModel, Field
@@ -125,6 +127,97 @@ def create_pending(
         parameters_hash=parameters_hash(action),
         requires_human=requires_human,
     )
+
+
+@dataclass
+class ProposalOutcome:
+    """What routing one proposal came to.
+
+    The policy decision (already in the audit log), the pending
+    action when the decision needs a human and pendings are
+    allowed here, and the run result when the policy allowed the
+    fix outright and an executor was given. ``pending_created``
+    tells a caller that stores pendings whether this pending is
+    new or one it already held and handed back for reuse.
+    """
+
+    result: PolicyResult
+    pending: PendingAction | None = None
+    pending_created: bool = False
+    run_result: RunbookResult | None = None
+
+
+def route_proposal(
+    action: ProposedAction,
+    *,
+    policy: EnvironmentPolicy,
+    audit_log: AuditLog,
+    incident_id: str,
+    incident_target: Target | None = None,
+    executor: RunbookExecutor | None = None,
+    requires_human: bool = False,
+    pendings_allowed: bool = True,
+    reuse_pending: Callable[[], PendingAction | None] | None = None,
+) -> ProposalOutcome:
+    """Put one proposal through the one proposal path.
+
+    Every proposer — the server's proposal route, a language
+    model, the Tier 3 runner — routes through here, so the path
+    cannot drift into copies again (code review finding P2).
+    The policy engine decides, the decision is written to the
+    audit log before anything can run, and then:
+
+    - DENY: nothing more happens.
+    - REQUIRE_APPROVAL: the proposal becomes a pending action
+      for a named human, unless ``pendings_allowed`` is off
+      (hosted demo mode, the Tier 3 drills), in which case the
+      decision is returned and nothing is held. A caller that
+      already holds an identical live pending may hand it back
+      through ``reuse_pending`` so a retry returns the approval
+      already waiting instead of minting a second one.
+    - ALLOW: the fix runs through ``executor`` when one is
+      given. With ``requires_human`` (a model proposal) an
+      ALLOW is first held for a named human instead, and the
+      audit log records it that way: alert text that steers a
+      model must never choose, on its own, which runbook runs.
+
+    Callers keep only what is theirs: checking the incident is
+    diagnosed, building the action, and any bookkeeping after a
+    run (evidence, status, storage).
+    """
+    decided = evaluate(action, policy, incident_target=incident_target)
+    if decided.decision is Decision.ALLOW and requires_human:
+        decided = PolicyResult(
+            decision=Decision.REQUIRE_APPROVAL,
+            reason=(
+                "proposed by a language model: a named human must approve "
+                f"it even though the policy would allow it ({decided.reason})"
+            ),
+            action_class=decided.action_class,
+        )
+    audit_log.record_decision(
+        incident_id=incident_id, action=action, result=decided
+    )
+    if decided.decision is Decision.REQUIRE_APPROVAL:
+        if not pendings_allowed:
+            return ProposalOutcome(result=decided)
+        held = reuse_pending() if reuse_pending is not None else None
+        if held is not None:
+            return ProposalOutcome(result=decided, pending=held)
+        pending = create_pending(
+            action,
+            decided,
+            incident_id=incident_id,
+            requires_human=requires_human,
+        )
+        return ProposalOutcome(
+            result=decided, pending=pending, pending_created=True
+        )
+    if decided.decision is Decision.ALLOW and executor is not None:
+        return ProposalOutcome(
+            result=decided, run_result=executor.execute(action, decided)
+        )
+    return ProposalOutcome(result=decided)
 
 
 class ApprovalGrant(BaseModel):

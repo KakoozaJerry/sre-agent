@@ -11,7 +11,7 @@ treated exactly like a proposal from any other source:
 - The action's target is the target pinned on the incident. The
   model's reply has no target field at all: a reply carrying one
   is refused whole, so a model proposal cannot be retargeted.
-- The built action goes through the same ``evaluate_and_audit``
+- The built action goes through the same ``route_proposal``
   every other proposal goes through — the same policy engine,
   the same approval tiers, the same audit log, the decision
   written before anything can run, denied decisions included.
@@ -64,7 +64,7 @@ from __future__ import annotations
 import json
 from dataclasses import dataclass
 
-from .approvals import PendingAction, create_pending
+from .approvals import PendingAction, route_proposal
 from .audit import AuditLog
 from .logging_config import get_logger
 from .model_backend import ModelClient, fence_untrusted
@@ -72,11 +72,9 @@ from .models import Incident, IncidentStatus
 from .policy import (
     RUNBOOK_CATALOG,
     ActionClass,
-    Decision,
     EnvironmentPolicy,
     PolicyResult,
     ProposedAction,
-    evaluate,
 )
 from .runbooks import (
     RUNBOOK_PARAMETERS,
@@ -287,7 +285,7 @@ def submit_model_proposal(
 
     The same path the server's proposal route takes: build the
     proposal, ask the policy engine and write its decision to
-    the audit log (``evaluate_and_audit``, with the incident's
+    the audit log (``route_proposal``, with the incident's
     pinned target), then — DENY: nothing more; REQUIRE_APPROVAL:
     hold the proposal as a pending action for a named human;
     ALLOW: held for a named human too, because the proposal came
@@ -308,25 +306,18 @@ def submit_model_proposal(
     action = proposer.propose(incident, runbook_backend)
     if action is None:
         return ModelProposalOutcome()
-    decided = evaluate(action, policy, incident_target=incident.target)
-    if decided.decision is Decision.ALLOW:
-        # A model-originated proposal always waits for a named
-        # human, even under a Tier 3 grant (see the module notes).
-        decided = PolicyResult(
-            decision=Decision.REQUIRE_APPROVAL,
-            reason=(
-                "proposed by a language model: a named human must approve "
-                f"it even though the policy would allow it ({decided.reason})"
-            ),
-            action_class=decided.action_class,
-        )
-    audit_log.record_decision(
-        incident_id=incident.id, action=action, result=decided
+    # The one proposal path (approvals.route_proposal), with
+    # requires_human set: a model-originated proposal always
+    # waits for a named human, even under a Tier 3 grant, so no
+    # executor is handed over and nothing here can run.
+    routed = route_proposal(
+        action,
+        policy=policy,
+        audit_log=audit_log,
+        incident_id=incident.id,
+        incident_target=incident.target,
+        requires_human=True,
     )
-    result = decided
-    if result.decision is Decision.REQUIRE_APPROVAL:
-        pending = create_pending(
-            action, result, incident_id=incident.id, requires_human=True
-        )
-        return ModelProposalOutcome(action=action, result=result, pending=pending)
-    return ModelProposalOutcome(action=action, result=result)
+    return ModelProposalOutcome(
+        action=action, result=routed.result, pending=routed.pending
+    )
