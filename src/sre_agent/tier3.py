@@ -40,6 +40,9 @@ been earned so far: the demo. It has three parts:
   is halted, the same fix is then refused and nothing changes —
   while read-only checks, which change nothing, may continue.
 
+The demo Tier 2 policy lives here too, beside the Tier 3 one,
+so the two demo policies cannot drift apart.
+
 One design lesson from this pass, now part of the design: the
 halt is checked at run time, inside the same policy call the
 runner makes for every run, not remembered from when a fix was
@@ -49,6 +52,14 @@ already follows when it re-checks policy at approval time. The
 kill switch drill presses the halt *between* two runs to prove
 exactly that, rather than only checking a halt that was set
 before anything started.
+
+One more lesson, from the 22 November 2026 code review (finding
+C10): a drill check named "audited before the run" must observe
+the audit log at the moment the workload changes, not count
+records afterwards — a count taken after the run would also pass
+if the record had been written late. The restart and scale drills
+therefore watch the audit log from inside the workload backend's
+``save``, the one place the change is made.
 
 Scope, stated honestly: Tier 3 here is the demo environment
 only, against the in-memory demo workloads, like the rest of
@@ -62,7 +73,8 @@ from __future__ import annotations
 
 from pydantic import BaseModel, Field
 
-from .audit import AuditLog, evaluate_and_audit
+from .approvals import route_proposal
+from .audit import AuditLog
 from .logging_config import get_logger
 from .models import Target
 from .policy import Decision, EnvironmentPolicy, PolicyResult, ProposedAction, Tier, evaluate
@@ -70,6 +82,7 @@ from .runbooks import (
     DemoWorkloadBackend,
     RunbookExecutor,
     RunbookResult,
+    WorkloadBackend,
     WorkloadState,
     build_action,
     demo_runbooks,
@@ -78,6 +91,9 @@ from .runbooks import (
 log = get_logger(__name__)
 
 CHECKOUT = Target(environment="demo", namespace="shop", service="checkout")
+
+# The demo Tier 2 grant, named in one place for the same reason.
+TIER2_MAX_REPLICAS_AFFECTED = 5
 
 # The demo Tier 3 grant, named in one place so the policy, the
 # drills, and the docs cannot quietly disagree about it.
@@ -105,6 +121,21 @@ def demo_tier3_policy(*, halted: bool = False) -> EnvironmentPolicy:
     )
 
 
+def demo_tier2_policy(*, halted: bool = False) -> EnvironmentPolicy:
+    """The Tier 2 policy for the demo environment.
+
+    Nothing runs without a human's approval: at most five replicas
+    are touched by one action. ``halted`` is how the kill switch is
+    pressed in a drill: the same policy, stopped.
+    """
+    return EnvironmentPolicy(
+        environment="demo",
+        granted_tier=Tier.ACT_WITH_APPROVAL,
+        max_replicas_affected=TIER2_MAX_REPLICAS_AFFECTED,
+        halted=halted,
+    )
+
+
 def execute_tier3(
     executor: RunbookExecutor,
     policy: EnvironmentPolicy,
@@ -122,13 +153,19 @@ def execute_tier3(
     nothing, and the decision is returned so the caller can
     route it honestly (for approval, through the Tier 2 flow).
     """
-    result = evaluate_and_audit(
-        action, policy, audit_log,
-        incident_id=incident_id, incident_target=incident_target,
+    # The one proposal path (approvals.route_proposal), with
+    # pendings off: a decision that needs a human is returned
+    # for the caller to route through Tier 2, never held here.
+    routed = route_proposal(
+        action,
+        policy=policy,
+        audit_log=audit_log,
+        incident_id=incident_id,
+        incident_target=incident_target,
+        executor=executor,
+        pendings_allowed=False,
     )
-    if result.decision is not Decision.ALLOW:
-        return result, None
-    return result, executor.execute(action, result)
+    return routed.result, routed.run_result
 
 
 class DrillResult(BaseModel):
@@ -203,9 +240,39 @@ def _finish(
     )
 
 
+class _AuditWatchingBackend:
+    """A workload backend that notes the audit log as it saves.
+
+    The drills use it to prove ordering, not just existence: when
+    the executor saves the changed workload, this wrapper first
+    records how many audit records for the incident already exist.
+    A decision written after the run would record zero here, even
+    though a later count would find it (finding C10).
+    """
+
+    def __init__(
+        self, inner: WorkloadBackend, audit_log: AuditLog, incident_id: str
+    ) -> None:
+        self._inner = inner
+        self._audit_log = audit_log
+        self._incident_id = incident_id
+        self.audit_records_at_save: list[int] = []
+
+    def get(self, target: Target) -> WorkloadState | None:
+        return self._inner.get(target)
+
+    def save(self, state: WorkloadState) -> None:
+        self.audit_records_at_save.append(
+            len(self._audit_log.for_incident(self._incident_id))
+        )
+        self._inner.save(state)
+
+
 def _drill_restart_runs() -> DrillResult:
-    executor, backend = demo_runbooks()
+    _, backend = demo_runbooks()
     audit = AuditLog()
+    watching = _AuditWatchingBackend(backend, audit, "drill-restart")
+    executor = RunbookExecutor(watching)
     action = build_action(
         "restart-workload", CHECKOUT, {}, backend,
         rationale="drill: checkout is failing",
@@ -220,7 +287,7 @@ def _drill_restart_runs() -> DrillResult:
         "policy_allowed_without_approval": result.decision is Decision.ALLOW,
         "fix_ran": run is not None,
         "failure_cleared": state.failing is False and state.restarts == 1,
-        "decision_audited_before_the_run": len(audit.for_incident("drill-restart")) == 1,
+        "decision_audited_before_the_run": watching.audit_records_at_save == [1],
     }
     return _finish(
         "tier3-restart-runs", "A pre-approved restart runs on its own",
@@ -230,8 +297,10 @@ def _drill_restart_runs() -> DrillResult:
 
 
 def _drill_scale_runs() -> DrillResult:
-    executor, backend = demo_runbooks()
+    _, backend = demo_runbooks()
     audit = AuditLog()
+    watching = _AuditWatchingBackend(backend, audit, "drill-scale")
+    executor = RunbookExecutor(watching)
     action = build_action(
         "scale-replicas", CHECKOUT, {"replicas": 3}, backend,
         rationale="drill: one more copy is needed",
@@ -246,7 +315,7 @@ def _drill_scale_runs() -> DrillResult:
         "policy_allowed_without_approval": result.decision is Decision.ALLOW,
         "fix_ran": run is not None,
         "copies_now_three": state.replicas == 3,
-        "decision_audited_before_the_run": len(audit.for_incident("drill-scale")) == 1,
+        "decision_audited_before_the_run": watching.audit_records_at_save == [1],
     }
     return _finish(
         "tier3-scale-runs", "A pre-approved scale runs on its own",

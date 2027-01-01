@@ -193,10 +193,10 @@ from .approvals import (
     ApprovalError,
     PendingAction,
     approve_pending,
-    create_pending,
     execute_approved,
+    route_proposal,
 )
-from .audit import AuditLog, evaluate_and_audit, parameters_hash, verify_audit_file
+from .audit import AuditLog, parameters_hash, verify_audit_file
 from .azure_auth import (
     EntraConfig,
     EntraKeysUnavailable,
@@ -238,6 +238,7 @@ from .runbooks import (
     build_action,
     demo_runbooks,
 )
+from .tier3 import demo_tier2_policy
 from .tools import ToolLayer, demo_tool_layer
 
 log = get_logger(__name__)
@@ -897,17 +898,21 @@ def create_app(
 
     @app.post("/webhooks/alertmanager", dependencies=guarded)
     def alertmanager_webhook(payload: AlertmanagerPayload) -> dict[str, object]:
+        # Each alert is counted, diagnosed and cleaned up as it is
+        # ingested, not after the whole payload. If a later alert
+        # hits an intake limit, the earlier ones are already fully
+        # handled instead of sitting in triaging while Alertmanager
+        # retries the batch (finding B3, 22 November 2026 review).
+        results = []
         try:
-            results = [
-                incident_store.ingest(alert)
-                for alert in normalize_alertmanager(payload)
-            ]
+            for alert in normalize_alertmanager(payload):
+                result = incident_store.ingest(alert)
+                results.append(result)
+                _count_alert(result)
+                diagnose_if_needed(result)
+                _forget_resolved(result)
         except IngestionLimitError as exc:
             raise HTTPException(status_code=429, detail=str(exc)) from exc
-        for result in results:
-            _count_alert(result)
-            diagnose_if_needed(result)
-            _forget_resolved(result)
         return {
             "received": len(results),
             "results": [_result_view(r) for r in results],
@@ -1026,7 +1031,7 @@ def create_app(
         incident_id: str, body: ProposeActionRequest
     ) -> dict[str, object]:
         incident = _incident_or_404(incident_id)
-        policy, _ = _approvals_or_409()
+        policy, executor = _approvals_or_409()
         assert runbook_backend is not None  # checked by _approvals_or_409
         _prune_approvals()
         with action_locks.get(incident.id):
@@ -1048,31 +1053,57 @@ def create_app(
                 )
             except RunbookError as exc:
                 raise HTTPException(status_code=422, detail=str(exc)) from exc
-            result = evaluate_and_audit(
-                action,
-                policy,
-                audit,
-                incident_id=incident.id,
-                incident_target=incident.target,
-            )
+            # The one proposal path (approvals.route_proposal):
+            # policy decides, the decision is audited, an outright
+            # allow runs, and a fix that needs a human becomes a
+            # pending approval. This route keeps only the HTTP
+            # mapping and the post-run bookkeeping.
+            def _held_pending() -> PendingAction | None:
+                # One live pending per incident, runbook and
+                # parameters: proposing the same fix again (a
+                # retry, a double click) returns the approval
+                # already waiting, so two approvals can never run
+                # the same action twice. A different runbook or
+                # different parameters is a different fix.
+                moment = approvals_module._utcnow()
+                return next(
+                    (
+                        held
+                        for held in pendings.values()
+                        if held.incident_id == incident.id
+                        and held.action.runbook_id == action.runbook_id
+                        and held.parameters_hash == parameters_hash(action)
+                        and held.id not in decisions
+                        and not held.is_expired(moment)
+                    ),
+                    None,
+                )
+
+            try:
+                routed = route_proposal(
+                    action,
+                    policy=policy,
+                    audit_log=audit,
+                    incident_id=incident.id,
+                    incident_target=incident.target,
+                    executor=executor,
+                    pendings_allowed=not tier3_only,
+                    reuse_pending=_held_pending,
+                )
+            except RunbookError as exc:
+                raise HTTPException(status_code=422, detail=str(exc)) from exc
+            result = routed.result
             if result.decision is Decision.DENY:
                 raise HTTPException(status_code=403, detail=result.reason)
             if result.decision is Decision.ALLOW:
-                # A policy that allows outright (a Tier 3 grant) runs
-                # through the same executor; the decision is already
-                # in the audit log.
-                assert executor is not None
-                try:
-                    run_result = executor.execute(action, result)
-                except RunbookError as exc:
-                    raise HTTPException(status_code=422, detail=str(exc)) from exc
-                incident.add_evidence(run_result.to_evidence())
+                assert routed.run_result is not None
+                incident.add_evidence(routed.run_result.to_evidence())
                 incident.transition(IncidentStatus.MITIGATING)
                 incident_store.save(incident)
                 return {
                     "decision": result.decision.value,
                     "reason": result.reason,
-                    "summary": run_result.summary,
+                    "summary": routed.run_result.summary,
                     "incident_status": incident.status.value,
                     "pending": None,
                 }
@@ -1080,7 +1111,7 @@ def create_app(
                 # Hosted demo mode: there is no approval path, so a
                 # proposal that is not allowed outright cannot run.
                 # The decision is already in the audit log; nothing
-                # becomes pending and nothing runs.
+                # became pending and nothing ran.
                 raise HTTPException(
                     status_code=403,
                     detail=(
@@ -1090,26 +1121,9 @@ def create_app(
                         "approvals are disabled in hosted demo mode"
                     ),
                 )
-            # One live pending per incident, runbook and parameters:
-            # proposing the same fix again (a retry, a double click)
-            # returns the approval already waiting, so two approvals
-            # can never run the same action twice. A different
-            # runbook or different parameters is a different fix.
-            moment = approvals_module._utcnow()
-            pending = next(
-                (
-                    held
-                    for held in pendings.values()
-                    if held.incident_id == incident.id
-                    and held.action.runbook_id == action.runbook_id
-                    and held.parameters_hash == parameters_hash(action)
-                    and held.id not in decisions
-                    and not held.is_expired(moment)
-                ),
-                None,
-            )
-            if pending is None:
-                pending = create_pending(action, result, incident_id=incident.id)
+            pending = routed.pending
+            assert pending is not None
+            if routed.pending_created:
                 pendings[pending.id] = pending
                 incident_store.save_approval(pending, None)
             return {
@@ -1315,10 +1329,6 @@ app = create_app(
     tool_layer=demo_tool_layer(),
     adapters=demo_adapter_sources(),
     memory=demo_incident_memory(),
-    approval_policy=EnvironmentPolicy(
-        environment="demo",
-        granted_tier=Tier.ACT_WITH_APPROVAL,
-        max_replicas_affected=5,
-    ),
+    approval_policy=demo_tier2_policy(),
     runbook_backend=_demo_backend,
 )

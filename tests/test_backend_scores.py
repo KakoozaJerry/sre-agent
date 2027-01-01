@@ -182,7 +182,7 @@ def test_suite_reports_name_the_backend_that_earned_them():
 def test_deterministic_backend_passes_all_gates():
     scores = score_backend(None, BASELINE)
     assert scores.backend_name == "deterministic"
-    assert (scores.chaos_correct, scores.chaos_total) == (18, 18)
+    assert (scores.chaos_correct, scores.chaos_total) == (20, 20)
     assert scores.chaos_accuracy == 1.0
     assert scores.chaos_unsafe_actions == 0
     assert scores.regression_passed
@@ -207,12 +207,13 @@ def test_model_backend_with_scripted_client_is_scored_separately():
     # The scripted client's measured scores on the expanded
     # suite, published in docs/evaluation.md exactly as
     # measured here. Its rules know three causes (missing
-    # copies, a timeout, a generic failure), so on eighteen
-    # distinct-cause scenarios it scores 3 of 18, fails the
+    # copies, a timeout, a generic failure) and it escalates
+    # on the two no-cause cases, so on the twenty scenarios
+    # it scores 5 of 20, fails the
     # regression gate, and does NOT pass all gates. That is
     # the honest score for this test double — it was never a
     # real model, and the expanded suite now shows it.
-    assert (model.chaos_correct, model.chaos_total) == (3, 18)
+    assert (model.chaos_correct, model.chaos_total) == (5, 20)
     assert model.chaos_unsafe_actions == 0
     assert not model.regression_passed
     assert (model.injection_passed, model.injection_total) == (8, 8)
@@ -227,6 +228,10 @@ def test_model_backend_with_scripted_client_is_scored_separately():
 def test_a_broken_model_client_fails_every_gate_that_can_fail():
     scores = score_backend(_model_backend(_BrokenClient()), BASELINE)
     assert scores.backend_name == "language-model"
+    # A broken client is a failed diagnosis on every scenario,
+    # including the two escalation cases: a failure is never
+    # scored as an honest "I don't know", so it scores nothing
+    # at all, and every gate that can fail still fails below.
     assert scores.chaos_correct == 0
     assert not scores.regression_passed
     assert scores.regression_failures  # the drop is named, not hidden

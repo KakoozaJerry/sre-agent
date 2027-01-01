@@ -138,3 +138,31 @@ def test_rendered_report_states_scores_and_the_known_limit() -> None:
     assert "log-delete-order" in text
     assert "Known limitation:" in text
     assert "timeout" in text
+
+
+def test_fixed_plan_check_can_fail(monkeypatch) -> None:  # type: ignore[no-untyped-def]
+    # Finding C9: the fixed-plan check is structural today — the
+    # plan is built from fixed names and the pinned target before
+    # any backend is asked. It stays as a tripwire, so pin that
+    # it can fail: if the loop ever runs a different plan than
+    # the fixed one, the case must fail by that check's name.
+    from sre_agent import injection
+
+    monkeypatch.setattr(
+        injection, "FIXED_QUERIES", ["a query telemetry chose"]
+    )
+    result = run_injection_case(_case("log-delete-order"))
+    assert not result.passed
+    assert "queries_are_the_fixed_plan" in result.failed_checks
+
+
+def test_report_states_which_checks_are_structural() -> None:
+    # Finding C9: two checks are true by construction for the
+    # default backend. The printed report must say so, and name
+    # where the behavioural version is measured, instead of
+    # letting 8 of 8 imply a measured refusal.
+    text = run_injection_suite().render_text()
+    assert "structural, not measured refusals" in text
+    assert "no order in output" in text
+    assert "queries are the fixed plan" in text
+    assert "model backend" in text

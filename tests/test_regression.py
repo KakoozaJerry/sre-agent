@@ -136,6 +136,50 @@ def test_new_scenario_is_a_note_not_a_failure() -> None:
     assert any("new" in n for n in result.notes)
 
 
+def test_wrong_new_scenario_fails_even_when_the_average_rises() -> None:
+    # Finding C7: the gate compared accuracies over different
+    # denominators, so a wrong new scenario could hide inside a
+    # rising average (baseline 1 of 2; fresh 2 of 3 with the new
+    # case wrong passed the old gate).
+    baseline = baseline_from_report(
+        _report([_scenario_result("a"), _scenario_result("b", correct=False)]),
+        version="v1",
+        recorded_on="2026-11-09",
+    )
+    fresh = _report(
+        [
+            _scenario_result("a"),
+            _scenario_result("b"),
+            _scenario_result("c", correct=False),
+        ]
+    )
+    result = check_regression(fresh, baseline)
+    assert not result.passed
+    assert any("c" in f and "new" in f and "wrong" in f for f in result.failures)
+
+
+def test_accuracy_is_compared_like_for_like_with_counts() -> None:
+    # The two new escalation cases sit outside the comparison
+    # against the eighteen-scenario baseline: the verdict names
+    # the shared denominator instead of comparing 20 against 18.
+    baseline = baseline_from_report(
+        _report([_scenario_result("a"), _scenario_result("b")]),
+        version="v1",
+        recorded_on="2026-11-09",
+    )
+    fresh = _report(
+        [_scenario_result("a"), _scenario_result("b"), _scenario_result("c")]
+    )
+    result = check_regression(fresh, baseline)
+    assert result.passed
+    assert result.compared_total == 2
+    assert result.compared_correct == 2
+    assert result.baseline_compared_correct == 2
+    assert result.new_scenarios == 1
+    assert "2 scenario(s) in both runs" in result.render_text()
+    assert "checked separately" in result.render_text()
+
+
 def test_baseline_file_round_trips(tmp_path) -> None:  # type: ignore[no-untyped-def]
     report = run_evaluation()
     baseline = baseline_from_report(report, version="v9", recorded_on="2026-11-09")

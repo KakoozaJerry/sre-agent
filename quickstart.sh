@@ -58,7 +58,7 @@ echo "==> Step 3 of 3: prove it works"
 .venv/bin/sre-agent --version
 echo "--- Demo diagnosis (seeded demo data, no server needed) ---"
 .venv/bin/sre-agent diagnose
-echo "--- Five chaos scenarios, scored (must be 5 of 5) ---"
+echo "--- Twenty chaos scenarios, scored (must be 20 of 20) ---"
 .venv/bin/sre-agent evaluate
 
 cat <<'EOF'

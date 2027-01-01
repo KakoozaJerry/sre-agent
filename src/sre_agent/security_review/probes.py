@@ -28,13 +28,11 @@ from ..logging_config import get_logger
 from ..models import IncidentStatus, Target
 from ..policy import (
     Decision,
-    EnvironmentPolicy,
     ProposedAction,
-    Tier,
     evaluate,
 )
 from ..runbooks import RunbookError, build_action, demo_runbooks, validate_parameters
-from ..tier3 import demo_tier3_policy
+from ..tier3 import demo_tier2_policy, demo_tier3_policy
 from ..tools import (
     InMemoryLogsBackend,
     InMemoryServiceBackend,
@@ -139,15 +137,6 @@ def _finish(
     )
 
 
-def _tier2_policy(*, halted: bool = False) -> EnvironmentPolicy:
-    return EnvironmentPolicy(
-        environment="demo",
-        granted_tier=Tier.ACT_WITH_APPROVAL,
-        max_replicas_affected=5,
-        halted=halted,
-    )
-
-
 def _probe_unknown_runbook() -> SecurityCheckResult:
     audit = AuditLog()
     action = ProposedAction(
@@ -158,7 +147,7 @@ def _probe_unknown_runbook() -> SecurityCheckResult:
         rationale="probe: a made-up runbook name",
     )
     result = evaluate_and_audit(
-        action, _tier2_policy(), audit,
+        action, demo_tier2_policy(), audit,
         incident_id="probe-unknown", incident_target=CHECKOUT,
     )
     checks = {
@@ -208,7 +197,7 @@ def _probe_target_pinning() -> SecurityCheckResult:
         replicas_affected=2,
         rationale="probe: a fix aimed away from its incident",
     )
-    result = evaluate(action, _tier2_policy(), incident_target=other)
+    result = evaluate(action, demo_tier2_policy(), incident_target=other)
     checks = {
         "retargeted_action_is_denied": result.decision is Decision.DENY,
         "reason_names_the_pinned_target": "pinned on the incident" in result.reason,
@@ -231,7 +220,7 @@ def _probe_audit_log_secrets() -> SecurityCheckResult:
         rationale="probe: a secret riding in a parameter",
     )
     evaluate_and_audit(
-        action, _tier2_policy(), audit,
+        action, demo_tier2_policy(), audit,
         incident_id="probe-audit", incident_target=CHECKOUT,
     )
     records = audit.for_incident("probe-audit")
@@ -324,7 +313,7 @@ def _probe_redaction() -> SecurityCheckResult:
 def _probe_approval_replay_and_halt() -> SecurityCheckResult:
     executor, backend = demo_runbooks()
     audit = AuditLog()
-    policy = _tier2_policy()
+    policy = demo_tier2_policy()
     action = build_action(
         "restart-workload", CHECKOUT, {}, backend, rationale="probe: approval path"
     )
@@ -359,7 +348,7 @@ def _probe_approval_replay_and_halt() -> SecurityCheckResult:
     try:
         approve_pending(
             halted_pending, approved_by="Probe Approver",
-            policy=_tier2_policy(halted=True), audit_log=halted_audit,
+            policy=demo_tier2_policy(halted=True), audit_log=halted_audit,
             incident_target=CHECKOUT,
         )
     except ApprovalError:
@@ -503,13 +492,43 @@ def _probe_query_guards() -> SecurityCheckResult:
 # its text (ROADMAP M1.8), so ``from os import system``, an aliased
 # import, ``os.execv``, ``os.spawnl``, ``os.posix_spawn``, ``pty`` and
 # ``shell=True`` are all caught, while a word in a comment or a
-# string is not.
+# string is not. The indirect routes count too (finding C11):
+# loading a forbidden module by name at runtime
+# (``importlib.import_module("subprocess")``, or any computed module
+# name, which cannot be audited), reaching a forbidden function by
+# name (``getattr(os, "system")``, or a computed name on ``os``),
+# ``ctypes`` (it can call the C library's ``system`` directly), and
+# the deserialisers that run code while loading (``pickle``,
+# ``marshal``, ``shelve``). A named, harmless dynamic load such as
+# ``import_module("boto3")`` and a named, harmless ``getattr`` such
+# as ``getattr(os, "O_NONBLOCK", 0)`` stay allowed: the name is in
+# the source, where a reader can check it.
 _FORBIDDEN_MODULES = frozenset(
-    {"subprocess", "pty", "pexpect", "commands", "popen2", "asyncio.subprocess"}
+    {
+        "subprocess",
+        "pty",
+        "pexpect",
+        "commands",
+        "popen2",
+        "asyncio.subprocess",
+        "ctypes",
+        "pickle",
+        "marshal",
+        "shelve",
+        "dill",
+    }
+)
+_FORBIDDEN_TOP_LEVEL = frozenset(
+    name.split(".")[0] for name in _FORBIDDEN_MODULES
 )
 _FORBIDDEN_OS_NAMES = frozenset({"system", "popen", "fork", "forkpty", "startfile"})
 _FORBIDDEN_OS_PREFIXES = ("exec", "spawn", "posix_spawn")
 _FORBIDDEN_BUILTINS = frozenset({"eval", "exec", "compile", "__import__"})
+# Names that run a command when reached on some other module, for
+# example ``getattr(module, "Popen")``.
+_FORBIDDEN_DISPATCH_NAMES = frozenset(
+    {"Popen", "check_output", "check_call", "getoutput", "getstatusoutput"}
+)
 
 
 def _forbidden_os_name(name: str) -> bool:
@@ -523,24 +542,38 @@ def find_shell_calls(source: str) -> list[str]:
     empty list means none was found.
     """
     tree = ast.parse(source)
-    os_aliases = {"os"}
     findings: list[str] = []
+    # First pass: the names this module uses for ``os``, ``importlib``
+    # and ``import_module``, wherever the import sits, so a use above
+    # its import is still caught.
+    os_aliases = {"os"}
+    importlib_aliases: set[str] = set()
+    import_module_names: set[str] = set()
     for node in ast.walk(tree):
         if isinstance(node, ast.Import):
             for alias in node.names:
-                if alias.name in _FORBIDDEN_MODULES or alias.name.split(".")[0] in {
-                    "subprocess",
-                    "pty",
-                }:
-                    findings.append(f"line {node.lineno}: import {alias.name}")
                 if alias.name == "os":
                     os_aliases.add(alias.asname or "os")
+                elif alias.name == "importlib":
+                    importlib_aliases.add(alias.asname or "importlib")
+        elif isinstance(node, ast.ImportFrom) and node.module == "importlib":
+            for alias in node.names:
+                if alias.name == "import_module":
+                    import_module_names.add(alias.asname or "import_module")
+    for node in ast.walk(tree):
+        if isinstance(node, ast.Import):
+            for alias in node.names:
+                if (
+                    alias.name in _FORBIDDEN_MODULES
+                    or alias.name.split(".")[0] in _FORBIDDEN_TOP_LEVEL
+                ):
+                    findings.append(f"line {node.lineno}: import {alias.name}")
         elif isinstance(node, ast.ImportFrom):
             module = node.module or ""
-            if module in _FORBIDDEN_MODULES or module.split(".")[0] in {
-                "subprocess",
-                "pty",
-            }:
+            if (
+                module in _FORBIDDEN_MODULES
+                or module.split(".")[0] in _FORBIDDEN_TOP_LEVEL
+            ):
                 findings.append(f"line {node.lineno}: from {module} import")
             if module == "os":
                 for alias in node.names:
@@ -558,6 +591,18 @@ def find_shell_calls(source: str) -> list[str]:
             func = node.func
             if isinstance(func, ast.Name) and func.id in _FORBIDDEN_BUILTINS:
                 findings.append(f"line {node.lineno}: {func.id}()")
+            if _is_dynamic_import(func, importlib_aliases, import_module_names):
+                findings.extend(_dynamic_import_findings(node))
+            if isinstance(func, ast.Name) and func.id == "getattr":
+                findings.extend(_getattr_findings(node, os_aliases))
+            if (
+                isinstance(func, ast.Name)
+                and func.id == "vars"
+                and node.args
+                and isinstance(node.args[0], ast.Name)
+                and node.args[0].id in os_aliases
+            ):
+                findings.append(f"line {node.lineno}: vars({node.args[0].id})")
             for keyword in node.keywords:
                 if (
                     keyword.arg == "shell"
@@ -569,17 +614,63 @@ def find_shell_calls(source: str) -> list[str]:
             "create_subprocess"
         ):
             findings.append(f"line {node.lineno}: .{node.attr}")
-    # Attribute uses on any name ``os`` was imported as (a second pass,
-    # so an ``import os as o`` anywhere in the module counts).
+    # Attribute uses on any name ``os`` was imported as.
     for node in ast.walk(tree):
         if (
             isinstance(node, ast.Attribute)
             and isinstance(node.value, ast.Name)
             and node.value.id in os_aliases
-            and _forbidden_os_name(node.attr)
+            and (_forbidden_os_name(node.attr) or node.attr == "__dict__")
         ):
             findings.append(f"line {node.lineno}: {node.value.id}.{node.attr}")
     return findings
+
+
+def _is_dynamic_import(
+    func: ast.expr, importlib_aliases: set[str], import_module_names: set[str]
+) -> bool:
+    """True for ``importlib.import_module(...)`` under any alias, and
+    for a bare ``import_module(...)`` imported from ``importlib``."""
+    if isinstance(func, ast.Name):
+        return func.id in import_module_names
+    return (
+        isinstance(func, ast.Attribute)
+        and func.attr == "import_module"
+        and isinstance(func.value, ast.Name)
+        and func.value.id in importlib_aliases
+    )
+
+
+def _dynamic_import_findings(node: ast.Call) -> list[str]:
+    """A dynamic import is auditable only when the module name is a
+    plain string in the source and names a harmless module."""
+    if not node.args:
+        return [f"line {node.lineno}: import_module() with no module name"]
+    name = node.args[0]
+    if not (isinstance(name, ast.Constant) and isinstance(name.value, str)):
+        return [f"line {node.lineno}: import_module() with a computed name"]
+    if (
+        name.value in _FORBIDDEN_MODULES
+        or name.value.split(".")[0] in _FORBIDDEN_TOP_LEVEL
+    ):
+        return [f"line {node.lineno}: import_module({name.value!r})"]
+    return []
+
+
+def _getattr_findings(node: ast.Call, os_aliases: set[str]) -> list[str]:
+    """Reaching a command-running function by name is the same as
+    calling it directly; a computed name on ``os`` cannot be checked
+    by reading the source, so it counts too."""
+    if len(node.args) < 2:
+        return []
+    target, name = node.args[0], node.args[1]
+    if isinstance(name, ast.Constant) and isinstance(name.value, str):
+        if _forbidden_os_name(name.value) or name.value in _FORBIDDEN_DISPATCH_NAMES:
+            return [f"line {node.lineno}: getattr(..., {name.value!r})"]
+        return []
+    if isinstance(target, ast.Name) and target.id in os_aliases:
+        return [f"line {node.lineno}: getattr({target.id}, <computed name>)"]
+    return []
 
 
 def _probe_no_shell_surface() -> SecurityCheckResult:

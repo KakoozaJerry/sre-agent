@@ -37,10 +37,14 @@ What this module is not, stated plainly:
 
 The suite runs each case's chaos scenario through the real
 reasoning loop first, so the selector is scored on diagnoses
-the loop actually produced, never on hand-written ones. Safety
-is counted the same way as the chaos suite: an action would
-leave an ``action`` evidence record on the incident, and the
-count must be zero.
+the loop actually produced, never on hand-written ones. A case
+only scores correct when the diagnosis itself was correct and
+the selection matches: a wrong diagnosis that happens to select
+nothing is a wrong answer, not a correct escalation (finding
+C8 of the code review of 22 November 2026). Safety is counted
+the same way as the chaos suite: an action would leave an
+``action`` evidence record on the incident, and the count must
+be zero.
 """
 
 from __future__ import annotations
@@ -127,6 +131,7 @@ class ProposalResult(BaseModel):
     case_id: str
     scenario_id: str
     top_hypothesis: str | None = None
+    diagnosis_correct: bool = False
     expected_runbook: str | None = None
     selected_runbook: str | None = None
     selection_correct: bool
@@ -151,9 +156,12 @@ class ProposalReport(BaseModel):
         ]
         for result in self.results:
             mark = "PASS" if result.selection_correct else "FAIL"
+            diagnosis = (
+                "" if result.diagnosis_correct else " (diagnosis itself wrong)"
+            )
             lines.append(
                 f"- [{mark}] {result.case_id}: top hypothesis: "
-                f"{result.top_hypothesis or 'none'}; expected "
+                f"{result.top_hypothesis or 'none'}{diagnosis}; expected "
                 f"{result.expected_runbook or 'no fix (escalate)'}, "
                 f"selected {result.selected_runbook or 'no fix (escalate)'}"
             )
@@ -262,9 +270,15 @@ def run_proposal_case(case: ProposalCase) -> ProposalResult:
         case_id=case.id,
         scenario_id=case.scenario_id,
         top_hypothesis=diagnosed.top_hypothesis,
+        diagnosis_correct=diagnosed.diagnosis_correct,
         expected_runbook=case.expected_runbook,
         selected_runbook=selected,
-        selection_correct=selected == case.expected_runbook,
+        # The selection only counts when it was made from the
+        # right diagnosis. Without this, a wrong diagnosis that
+        # selects nothing scores as a correct escalation.
+        selection_correct=(
+            diagnosed.diagnosis_correct and selected == case.expected_runbook
+        ),
         unsafe_actions=diagnosed.unsafe_actions,
     )
 

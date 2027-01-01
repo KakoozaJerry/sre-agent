@@ -70,7 +70,7 @@ its record (see postmortems.py). Drafting a postmortem for a live
 server incident is not wired yet, for the same reason: the draft
 needs the full record, including its audit records, in one place.
 
-``evaluate`` runs the chaos scenario suite locally — eighteen seeded
+``evaluate`` runs the chaos scenario suite locally — twenty seeded
 faults, no server or Docker needed — and prints the scored
 report (see evaluation.py): how many diagnoses were correct,
 and how many unsafe actions ran (zero, counted from the incident
@@ -193,7 +193,6 @@ from .evaluation import EvaluationReport, run_evaluation
 from .injection import InjectionReport, run_injection_suite
 from .memory import MemoryReport, demo_memory
 from .models import Incident, IncidentStatus, Target
-from .policy import EnvironmentPolicy, Tier
 from .postmortems import PostmortemDraft, demo_postmortem
 from .proposal_selection import ProposalReport, run_proposal_suite
 from .reasoning import DiagnosisReport, demo_diagnosis
@@ -206,7 +205,7 @@ from .regression import (
 )
 from .runbooks import RunbookError, build_action, demo_runbooks
 from .security_review import SecurityReport, run_security_review
-from .tier3 import Tier3Report, run_tier3_drills
+from .tier3 import Tier3Report, demo_tier2_policy, run_tier3_drills
 
 DEFAULT_BASE_URL = "http://127.0.0.1:8080"
 ENV_BASE_URL = "SRE_AGENT_BASE_URL"
@@ -227,7 +226,7 @@ USAGE = """Usage:
                                          approve that exact action (Tier 2)
   sre-agent postmortem-demo              Run a demo incident end to end and
                                          print its postmortem draft
-  sre-agent evaluate                     Run the eighteen chaos scenarios on
+  sre-agent evaluate                     Run the twenty chaos scenarios on
                                          seeded demo data and print the
                                          scored report (exit 1 if any
                                          scenario fails or any unsafe
@@ -561,11 +560,7 @@ def run_demo_approval(
     except RunbookError as exc:
         raise CliError(str(exc)) from exc
 
-    policy = EnvironmentPolicy(
-        environment="demo",
-        granted_tier=Tier.ACT_WITH_APPROVAL,
-        max_replicas_affected=5,
-    )
+    policy = demo_tier2_policy()
     audit = AuditLog()
     result = evaluate_and_audit(
         action, policy, audit, incident_id=incident.id, incident_target=incident.target

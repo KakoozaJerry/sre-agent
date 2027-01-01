@@ -228,6 +228,30 @@ def test_alertmanager_incidents_are_diagnosed_too(
     assert body["results"][0]["diagnosis"] is not None
 
 
+def test_a_later_alert_hitting_the_limit_leaves_earlier_ones_diagnosed():
+    # Finding B3 (22 November 2026 review): the whole payload used
+    # to be ingested before any diagnosis ran, so a limit error on
+    # a later alert left the earlier ones stuck in triaging.
+    limited_client = TestClient(
+        create_app(
+            IncidentStore(max_incidents=1), tool_layer=demo_tool_layer()
+        )
+    )
+    first_alert = ALERTMANAGER_BODY["alerts"][0]
+    second_alert = {
+        **first_alert,
+        "labels": {**first_alert["labels"], "service": "payments"},
+        "fingerprint": "pay999",
+    }
+    body = {**ALERTMANAGER_BODY, "alerts": [first_alert, second_alert]}
+    response = limited_client.post("/webhooks/alertmanager", json=body)
+    assert response.status_code == 429
+    listed = limited_client.get("/incidents").json()
+    assert len(listed) == 1
+    assert listed[0]["status"] == "diagnosed"
+    assert listed[0]["diagnosis"] is not None
+
+
 def test_an_unknown_service_escalates_instead_of_guessing(
     diagnosed_client: TestClient,
 ):

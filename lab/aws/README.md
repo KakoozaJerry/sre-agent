@@ -149,7 +149,7 @@ sudo .venv/bin/sre-agent check bedrock --model-id <model-id> --region <lab regio
   --input-price <USD per 1M input tokens> --output-price <USD per 1M output tokens>
 ```
 
-The run scores the model on the 18 chaos scenarios, the regression
+The run scores the model on the 20 chaos scenarios, the regression
 gate and the injection set, prints the tokens Bedrock reported and
 the cost at the prices you gave, and writes each step to
 `evaluation/runs/` as it goes. It is billed as Bedrock on-demand

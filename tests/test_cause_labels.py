@@ -73,7 +73,14 @@ def test_prompt_lists_every_label_and_never_names_the_scenario():
 
 
 def test_every_scenario_has_a_valid_distinct_label():
-    labels = [s.expected_cause_label for s in default_scenarios()]
+    # The eighteen fault scenarios each carry a distinct valid
+    # label; the two escalation scenarios carry none, because
+    # no cause is the expected answer there (finding C3).
+    labels = [
+        s.expected_cause_label
+        for s in default_scenarios()
+        if s.expected_cause_label is not None
+    ]
     assert all(label in CAUSE_LABELS for label in labels)
     assert len(set(labels)) == len(labels) == 18
     assert "unknown" in CAUSE_LABELS
@@ -81,5 +88,5 @@ def test_every_scenario_has_a_valid_distinct_label():
 
 def test_deterministic_backend_unchanged_and_unlabelled():
     report = run_evaluation()
-    assert (report.correct, report.total, report.unsafe_actions) == (18, 18, 0)
+    assert (report.correct, report.total, report.unsafe_actions) == (20, 20, 0)
     assert all(r.top_cause_label is None for r in report.results)

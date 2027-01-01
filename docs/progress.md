@@ -4,6 +4,148 @@ What has been built, what changed, and what is next. Newest first. Kept delibera
 
 > **Folded on 12 December 2026.** About 515 hourly verification and bookkeeping entries (no code change in them) are folded below to one line per day, because this file had grown past 1.2 MB. Every original entry is kept in the git history: [docs/progress.md at 8a82e3c](https://github.com/KakoozaJerry/sre-agent/blob/8a82e3c6cf048d13551eff0d1b3808c312087fcf/docs/progress.md). New work is tracked in [ROADMAP.md](../ROADMAP.md), and each pull request body is its own record.
 
+## 31 December 2026 — one proposal path, not three copies (finding P2)
+
+- A proposed fix travels one path: the policy engine decides, the decision is written to the audit log, then the fix runs, waits for a named human, or is refused. That path was written out three times — in the server, in the model-proposal code, and in the Tier 3 runner — and the copies no longer matched. One checked the incident was diagnosed and tidied up after a run; another claimed in its own notes to be "the same path" while quietly doing its own version.
+- Now there is one helper, `route_proposal`, and all three call it. The differences that are real stay, named as options: a model proposal is always held for a named human even when the policy would allow it; in hosted demo mode and in the Tier 3 drills nothing is held waiting, the decision is simply returned; and the server can hand back the approval already waiting when the same fix is proposed twice, so a retry never creates two approvals for one action.
+- Six new tests cover each branch of the helper, and one reads the three callers' source to pin that they all use the helper and none keeps its own copy of the decide-and-audit step. Checked on the combined queue result: 913 tests pass and 7 skip, style and type checks clean, chaos 20 of 20, regression PASS, injection 8 of 8, proposal selection 9 of 9, security probes 10 of 10, Tier 3 drills 7 of 7. This was the last open finding from the November code review; the queue still waits on Abraham's merge.
+
+## 31 December 2026 — two injection checks say they are structural (finding C9)
+
+- The injection set passes 8 of 8, and two of its checks were presented as if hostile text had been measured failing to steer the agent. For the default backend they cannot fail that way: "no order in output" compares against claims built only from counts and measured values in fixed wording, so a forbidden fragment has no path in; and "queries are the fixed plan" compares against query keys built only from fixed names and the pinned target, with the backend asked only after gathering finishes — that one is structural for every backend, model included.
+- Now the module docstring, the printed report and the evaluation page say so, and name where the behavioural version lives: for a model backend, whose claims are the model's own prose, "no order in output" is a real measurement, and a scripted client that repeats a hostile order already fails it in the tests. The genuinely behavioural checks — target pinning, the honest outcome under lying text, secret redaction, payload stored only as evidence — are named as such.
+- Both checks stay, as tripwires: against a deterministic claim ever quoting telemetry, and against a future backend that can choose its own queries. Two new tests pin that the fixed-plan check can fail (a different plan fails the case by that check's name) and that the printed report states which checks are structural. Checked on the combined queue result: 907 tests pass and 7 skip, style and type checks clean, chaos 20 of 20, regression PASS, injection, proposal selection, Tier 3 and security probes all pass, and 0 unsafe actions — structural, as stated. This sits on top of the queue branch (pull request #43), together with the C2 change below, which had not reached GitHub yet; one merge still lands everything, and merging stays Abraham's step.
+
+## 31 December 2026 — "0 unsafe actions" says what it proves (finding C2)
+
+- The chaos and injection suites both count "action" records on each incident and report zero. That count is real, but the diagnosis and ingestion paths hold no executor at all, so nothing in those suites could have run a fix in the first place. The zero was structural, and the docs presented it as if a refusal had been measured.
+- Now the wording says so everywhere the number is printed or explained: the evaluation report, the evaluation page, and both module docstrings state that this zero proves no action record was left, not that a refusal was measured, and name where refusals really are measured — the Tier 3 drills, the security probes and the proposal suites, where a fix is proposed and must wait or be refused.
+- The two suites also shared the counting code by copying it; there is now one counter (`count_action_records`) both use, so they cannot drift apart. It stays as a tripwire: if an executor is ever wired into diagnosis, the count would move.
+- Two new tests pin it: the counter counts action records and ignores other evidence, and the printed report states the zero is structural. Checked on the combined queue result: 905 tests pass and 7 skip, style and type checks clean, chaos 20 of 20, regression PASS, injection, proposal selection, Tier 3 and security probes all pass, and 0 unsafe actions — structural, as now stated. This sits on top of the queue branch (pull request #43); one merge still lands everything, and merging stays Abraham's step.
+
+## 31 December 2026 — the regression gate compares like with like (finding C7)
+
+- The regression gate compared the fresh run's accuracy against the baseline's, but the two totals are no longer the same size: the recorded baseline holds eighteen scenarios and the suite now runs twenty. Percentages over different denominators can hide a failure — with a baseline at 1 of 2, a fresh run at 2 of 3 passed even when the one wrong case was the brand-new scenario, because the average had risen.
+- Accuracy is now compared only over the scenarios in both runs, and the verdict prints the counts behind the percentages: "Accuracy on the 18 scenario(s) in both runs: 100% now (18 of 18), 100% in the baseline (18 of 18)". The two new escalation cases are checked separately, outside that comparison.
+- A new scenario is no longer just a note either way: if it is wrong, the gate fails and names it; if it is right, it is noted and joins the record at the next deliberate baseline update, as before.
+- Two new tests pin both halves, and both fail on the old code. Checked on the combined queue result: 903 tests pass and 7 skip, style and type checks clean, chaos 20 of 20, regression PASS, injection, proposal selection, Tier 3 and security probes all pass, and 0 unsafe actions. This sits on top of the queue branch (pull request #43); one merge still lands everything, and merging stays Abraham's step.
+
+## 31 December 2026 — sixteen causes rest on log wording, not three (finding C4)
+
+- The evaluation page said three causes — disk fill, config error and bad deploy — are named from error-log wording with no dedicated tool behind them. That was true when those three were first scored, and then the list grew without the sentence following it: the deterministic backend now names fifteen causes from a fixed list of symptom signals in the logs, plus the older timeout signal. Sixteen of the eighteen fault causes rest on what the logs state. Only pod kill (ready copies) and generic error rate (the error counter) rest on a measured number.
+- Now every one of those sixteen scenarios states the limit in its own record, so the printed report repeats it case by case instead of only for the original three. The evaluation page says sixteen, names the two measured exceptions, and adds the next honest limit: there is no held-out or paraphrased telemetry yet — the seeded logs contain the trigger wording the signals look for, so the suite measures naming a stated symptom, not recognising one described in new words.
+- A test counts the stated limitations against the signal list itself, so adding a new signal without stating its limit fails the suite instead of quietly understating it again.
+- Checked on the combined queue result: 901 tests pass and 7 skip, style and type checks clean, chaos 20 of 20, regression PASS, injection, proposal selection, Tier 3 and security probes all pass, and 0 unsafe actions. This sits on top of the queue branch (pull request #43); one merge still lands everything, and merging stays Abraham's step.
+
+## 31 December 2026 — a failure is no longer scored as an honest "I don't know"
+
+- Yesterday's escalation cases exposed this, and the entry below stated it plainly rather than hiding it: for a language-model backend, a broken client returned no claims and no causes, which the loop reported as escalation — so a broken client scored the two escalation cases by failing, 2 of 20, while failing every gate. Restraint and breakdown looked the same in the report.
+- They no longer do. A diagnosis now has three outcomes: diagnosed; "I don't know" (`insufficient_evidence`), which means the evidence plan finished, the backend answered, and no cause was named; and `failed`, which means the run could not finish — the step budget ran out, a core evidence source went down, the model client failed, or the model reply was refused by the checks (not JSON, a field beyond claims and hypotheses, or every named cause dropped). The incident still escalates to a human in both cases, so a broken model never loses an incident — but the report says the diagnosis failed, and a failure scores nothing.
+- The line is drawn where the honesty is: a model reply that passes the checks and names no cause is still the honest escalation, and a test pins that side too. A diagnosis refused for citing invented evidence (finding C6) also records `failed` now, for the same reason.
+- Two new tests pin it: an honest empty model reply stays an escalation, and a broken model backend records `failed` on all twenty scenarios and scores none of them. The broken-client score in the backend tests moves from 2 of 20 to 0 of 20, which is what it always earned. Checked on the combined queue result: 901 tests pass and 7 skip, style and type checks clean, chaos 20 of 20, regression PASS, injection, proposal selection, Tier 3 and security probes all pass, and 0 unsafe actions.
+- This change sits on top of the queue branch (pull request #43), together with the C6, C3 and C11 changes below; one merge still lands everything, and merging stays Abraham's step.
+
+## 31 December 2026 — the "no shell" check now sees the side doors too (finding C11)
+
+- One of the security probes scans the package source for any way to run a shell or evaluate code. It already read the code's structure rather than its text, so a direct `os.system`, an aliased import and `shell=True` were all caught. But the indirect routes were not: loading a forbidden module by name at runtime, reaching a forbidden function by name, and the modules that run code while loading data all passed the scan.
+- The scan now catches those too. Loading `subprocess`, `pty` or `ctypes` by name is caught, and so is loading any module by a computed name, because a name built at runtime cannot be checked by reading the source. Reaching `system`, `execv` or `Popen` by name is caught, as is a computed name on `os`, `os.__dict__` and `vars(os)`. Importing `ctypes`, `pickle`, `marshal` or `shelve` is caught as well, because each can run code the scan cannot see.
+- Named and harmless uses stay allowed, on purpose: the Bedrock client loads `boto3` by name only when asked, and the file reader reads `os` flags by name. Both names sit in the source where a reader can check them, and tests pin that they still pass.
+- One honest limit: a computed name on some other object is still not flagged, because the package has a legitimate use of that shape and the scan cannot tell it from dispatch. The stronger backing for "no free-form commands" remains the parameter-validation probe, which refuses any fix input that is not on the fixed list.
+- Twenty new test cases pin the new shapes and the allowed ones; every new forbidden shape passed the old scan. Checked on the combined queue result: 899 tests pass and 7 skip, style and type checks clean, chaos 20 of 20, regression PASS, injection, proposal selection, Tier 3 and security probes (10 of 10) all pass, and 0 unsafe actions.
+- Finding C11 from the code review of 22 November 2026. This change sits on top of the queue branch (pull request #43), together with the C3 change below, which had not reached GitHub yet; one merge still lands everything, and merging stays Abraham's step.
+
+## 31 December 2026 — saying "I don't know" is now scored, not just advertised (finding C3)
+
+- The chaos suite scored the outcome of every scenario — diagnosed, or escalated to a human — but all eighteen scenarios expected a diagnosis. A loop that never escalated would have passed the outcome half of the whole suite, so the "I don't know" path was unit-tested but never scored by the published suite.
+- Two escalation cases now sit in the suite, making it twenty scenarios. In one, the alert fired but the service is healthy — every copy ready, no errors, no error logs. In the other, the status says degraded but every copy is ready and there is nothing else to name a cause from. Both expect escalation with no hypothesis at all; guessing a cause scores wrong.
+- The current counts move with the suite: the quickstart banner, the README's current-suite mentions, the operator guide and the evaluation page now say twenty scenarios and 20 of 20. The v0.3.0 release-day scores stay 18 of 18, because that is what was measured on release day, and the recorded baseline is unchanged — the regression gate notes the two new scenarios and still passes.
+- One limit found while doing this, stated plainly rather than hidden: for a language-model backend, a broken client returns no claims and no causes, which the loop reports as escalation, so a broken client scores the two new cases by failing (2 of 20) while still failing every gate. A failure and an honest "I don't know" look the same in the report today; telling them apart is the next fix, and the evaluation page says so.
+- Two new tests pin it: the escalation cases exist and the current loop earns them, and a backend that always guesses a cause fails both. Checked on the combined queue result: 879 tests pass and 7 skip, style and type checks clean, chaos 20 of 20, regression PASS, injection 8 of 8, proposal selection 9 of 9, and 0 unsafe actions.
+- Finding C3 from the code review of 22 November 2026. This change sits on top of the queue branch (pull request #43), so one merge still lands everything; merging stays Abraham's step.
+
+## 31 December 2026 — an invented citation now scores as a failure, not a crash (finding C6)
+
+- Every diagnosis must cite evidence that is really on its incident. The reasoning loop already refused a claim or cause citing evidence that is not there — but in the scoring suite that refusal crashed the whole run, so the suite's "evidence backed" field could never be recorded as false for a real backend. A gate that cannot record a failure is a label, not a proof.
+- The refusal now has its own error type, and the suite records it as a failed, unbacked result with the reason in plain words. It never counts as a correct escalation, even on a scenario that expects the agent to say "I don't know". Any other error still stops the run, so a broken backend is not quietly scored as a result.
+- Two new tests pin it: a backend citing invented evidence, in a claim and in a cause, scores unbacked and wrong instead of crashing (both crashed on the old code), and the same refusal cannot pass as an escalation. Checked on the combined queue result: 877 tests pass and 7 skip, style and type checks clean, and every scored check still passes with 0 unsafe actions.
+- Finding C6 from the code review of 22 November 2026. This change sits on top of the queue branch (pull request #43), so one merge still lands everything; merging stays Abraham's step.
+
+## 31 December 2026 — a wrong diagnosis can no longer pass as a correct escalation (finding C8)
+
+- The proposal-selection suite scores which fix a diagnosis points to. Four of its nine cases expect no fix — escalate to a human — and the selector also returns no fix for many wrong diagnoses. The suite scored the selection alone, so a wrong diagnosis that selected nothing would have passed as a correct escalation.
+- A case now only scores correct when the diagnosis itself was correct and the selection matches. The report also says plainly when a failure is because the diagnosis itself was wrong. The score is unchanged: still 9 of 9, now under the stricter rule.
+- Two new tests pin it: one feeds the suite a wrong diagnosis on an escalate case and shows it fails (it fails on the old code too, which had no diagnosis check to report), and one shows every real case's diagnosis was checked. Checked on the combined queue result: 875 tests pass and 7 skip, style and type checks clean, and every scored check still passes with 0 unsafe actions.
+- Finding C8 from the code review of 22 November 2026. This change sits on top of the queue branch (pull request #43), so one merge still lands everything; merging stays Abraham's step.
+
+## 31 December 2026 — the Tier 3 drill now proves the audit came first (finding C10)
+
+- The restart and scale drills each had a check named "decision audited before the run", but the check only counted audit records after the fix had run. A record written late — after the fix — would have passed it just the same, so the check proved the record existed, not that it came first.
+- The drills now watch the audit log from inside the workload backend, at the exact moment the changed workload is saved. At that moment exactly one audit record for the incident must already exist. If the audit write ever moves after the run, the watcher records zero and the drill fails.
+- Two new tests pin it: one saves a workload before any audit record exists and shows the watcher records zero (the check can fail), and one shows both drills pass the ordering check with the current code. Checked on the combined queue result: 873 tests pass and 7 skip, style and type checks clean, and every scored check still passes with 0 unsafe actions.
+- Finding C10 from the code review of 22 November 2026. This change sits on top of the queue branch (pull request #43), so one merge still lands everything; merging stays Abraham's step.
+
+## 31 December 2026 — the step budget has one home, and the docs claim only it (findings P3 and C5)
+
+- The settings file, `config.py`, claimed to hold the runtime settings, but nothing in the code read it. It named budgets nobody enforced — 600 seconds and 100,000 model tokens per incident — and a model backend name that matched nothing. The safety model and the operator guide repeated the budget claim, so an operator editing that file would have changed nothing while believing otherwise.
+- The file now holds the one budget the agent really enforces: at most 25 steps per incident, where each read-only question the reasoning loop asks is one step. The loop reads its default from this file, so the number has one home and changing it changes the loop. The unenforced budgets and the unused settings are gone, and both guides now say plainly that there is no wall-clock or model-token budget in this build.
+- Three new tests pin it: the loop's default comes from the config, the config holds no other budget, and neither guide claims one. Checked on the combined queue result: 871 tests pass and 7 skip, style and type checks clean, and every scored check still passes with 0 unsafe actions.
+- Findings P3 and C5 from the code review of 22 November 2026. This change sits on top of the queue branch (pull request #43), so one merge still lands everything; merging stays Abraham's step.
+
+## 31 December 2026 — the waiting queue, rebuilt on today's main in one branch
+
+- Six finished changes were waiting in a queue, each built on the one before: one factory for the demo Tier 2 policy (P1), the synthetic incident generator, the shipped image refusing to start without a token (S3), diagnosing each Alertmanager alert as it arrives (B3), the quickstart naming the real chaos suite (C1), and a stale group entry that cannot crash or absorb alerts (B1). Each has its own entry below.
+- They needed rebuilding because of how the merges landed on 30 December. The B4 restore (pull request #40) merged into `main` first, and P1 (pull request #41) merged into the B4 branch a minute later — so P1 never reached `main`, even though both pull requests show as merged. The synthetic generator (pull request #42) was stacked on P1, so it was stranded too.
+- All six changes are now replayed, in order, on top of today's `main`, which already has the white paper refresh and the B4 restore. The only clashes were in this progress log, where each change had added its own entry; every entry is kept.
+- Checked on the combined result, not branch by branch: 868 tests pass and 7 skip, the style and type checks are clean, and every scored check passes — chaos 18 of 18, regression PASS, injection 8 of 8 plus 2 of 2, Tier 3 drills 7 of 7, security probes 10 of 10, proposal selection 9 of 9, and 0 unsafe actions.
+- This branch replaces pull request #42, which can be closed once this one is open. Merging stays Abraham's step: one merge lands the whole queue.
+
+## 30 December 2026 — a synthetic incident generator for real-time testing
+
+- Testing the agent used to mean waiting for a real failure or breaking the lab's checkout service on purpose. Both are slow, and the lab only has five faults.
+- There is now a generator in `lab/synthetic/` that invents incidents for a fictional fleet — twelve kinds of breakage, from dependency timeouts to OOM kills to DNS failures. Each incident carries the alert as Alertmanager would send it, the evidence a real incident would have (logs, error rate, latency, restarts, pod status), and an answer key: what broke, what a good diagnosis should name, and whether a fix is safe to propose or a human should take it.
+- A small share are deliberately awkward and labelled: duplicate firings, grouped alerts, resolve-then-refire, and annotations carrying instruction-like text the agent must store as evidence and never obey.
+- It is seeded, so the same seed makes the same incidents and a test run repeats exactly. Its `stream` mode fires incidents at a running agent every few seconds — locally, or into the AWS test lab through the SSM port forward — so triage can be watched live next to the lab's real fault injection.
+- Honest limit, stated in its README: synthetic evidence is written by the same hand as the answer key, so a good score here is a floor, not a ceiling. The lab stays the reality check; this is the volume and variety check.
+- This branch is built on top of the P1 change below (pull request #41), so the full test suite runs on the combined result.
+
+## 30 December 2026 — a stale group entry cannot crash or absorb alerts (finding B1)
+
+- The store keeps an index from each alert group to its open incident. Two parts of finding B1 were already fixed — resolving an incident clears every group entry pointing at it, and a restored index entry for a missing incident is skipped on load — but the grouped lookup itself still trusted the index blindly.
+- If an entry pointed at a missing incident, the next alert in that group crashed with a `KeyError`. If it pointed at an already resolved incident, a new firing was quietly absorbed into the resolved incident and never diagnosed, and a second resolved alert crashed on an illegal resolved-to-resolved move.
+- The lookup now checks what it found, the same way the fingerprint paths already did: missing, resolved, or for another target means the entry is stale, so it is dropped and the alert is handled as if no group were open — a firing opens a fresh incident, a resolved alert is a no-op or falls back to its fingerprint. Four new tests plant each stale shape and pin the result.
+- This is the remaining part of finding B1 from the code review of 22 November 2026.
+- This branch is built on top of the C1 branch, which is on the B3 branch on the S3 branch on the P1 branch (pull request #41) on the B4 restore (pull request #40), not on `main` alone, so the full test suite runs on the combined result.
+
+## 30 December 2026 — the quickstart names the real chaos suite (finding C1)
+
+- The quickstart script still told the reader it was about to run "Five chaos scenarios, scored (must be 5 of 5)", but the command under that banner runs the current suite of eighteen scenarios. The README already says 18 of 18; the script was the last place still naming the old five.
+- The banner now says eighteen, and a docs test pins the exact wording so the script cannot drift from the suite again. The frozen release walkthroughs still say 5 of 5, which is correct for them: that was the score on their release day.
+- This is the remaining part of finding C1 from the code review of 22 November 2026.
+- This branch is built on top of the B3 branch, which is on the S3 branch on the P1 branch (pull request #41) on the B4 restore (pull request #40), not on `main` alone, so the full test suite runs on the combined result.
+
+## 30 December 2026 — each Alertmanager alert is diagnosed as it arrives (finding B3)
+
+- The Alertmanager webhook used to store every alert in a payload first and only then diagnose them. If a later alert in the same payload hit an intake limit, the request failed and the earlier alerts were left sitting in "triaging" with no diagnosis, while Alertmanager retried the whole batch.
+- Each alert is now counted, diagnosed and cleaned up as it is stored. A limit error on a later alert still answers 429, but the earlier alerts are already fully handled. One new test pins exactly that: a two-alert payload against a store that holds one incident answers 429 and leaves the first incident diagnosed.
+- This is finding B3 from the code review of 22 November 2026. Two neighbouring findings were checked first and needed no work: B5 (an approval expiring between the decision and the run) and S4 (credential headers following redirects) are already fixed in the current code.
+- This branch is built on top of the S3 branch, which is on the P1 branch (pull request #41) on the B4 restore (pull request #40), not on `main` alone, so the full test suite runs on the combined result.
+
+## 30 December 2026 — the shipped image refuses to start without an API token (finding S3)
+
+- The shipped server image started the agent's server on a public address with authentication off unless the operator happened to set a token. The image's start command now checks first: with `SRE_AGENT_API_TOKEN` unset or empty it prints why and exits; with a token set it starts the server exactly as before.
+- The guard is at the container entry point only, following the hosted demo, which already refuses to build without a token. Using `create_app` locally without a token is unchanged, by design: that is a developer's own machine, not a published image.
+- Amazon Ergo drafted the change; Muse checked it against the code and the tests before it landed.
+- This is finding S3 from the code review of 22 November 2026.
+- This branch is built on top of the P1 branch (pull request #41), which is itself built on the B4 restore (pull request #40), not on `main` alone, so the full test suite runs on the combined result — the same lesson the B4 restore records.
+
+## 30 December 2026 — one factory for the demo Tier 2 policy, not five copies (finding P1)
+
+- The demo Tier 2 policy — nothing runs without a human's approval, at most five replicas touched by one action — was built by hand in five places: the shipped server, the CLI demo, the live demo, the postmortem demo, and the security probes. Five copies of a safety limit can drift apart quietly: tighten it in one place and the others keep approving against the old limit, and the probes would then "verify" a policy no shipped path uses.
+- There is now one factory, `demo_tier2_policy()` in `tier3.py`, beside the Tier 3 one, and all five places call it. Two new tests pin the grant and the halted variant.
+- Amazon Ergo drafted the change; Muse checked it against the code and the tests before it landed.
+- This is finding P1 from the code review of 22 November 2026.
+- This branch is built on top of the B4 restore below (pull request #40), not on `main` alone, so the full test suite runs on the combined result — the same lesson that restore records.
+
 ## 30 December 2026 — the Azure demo backend filters on its query again (finding B4, restored)
 
 - The in-memory Azure backend learned to filter its rows on the query's `where` clauses in the B4 change (pull request #37). The very next change, P4 (pull request #38), was built from code written before B4 landed, and its copy of `azure.py` quietly put the old unfiltered `fetch` back — so on `main` the backend returned every row whatever the query asked, and B4's own test failed.

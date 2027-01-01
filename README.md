@@ -109,7 +109,7 @@ for later work. Current numbers live in
 - [docs/security-review.md](docs/security-review.md) — the security review and red-team report on the agent itself: what was attacked, what held, and the findings that remain.
 - [docs/operator-guide.md](docs/operator-guide.md) — running the agent day to day: install, server, CLI, approvals, stopping it, and the checks to run after any change.
 - [docs/runbook-authoring-guide.md](docs/runbook-authoring-guide.md) — writing a new runbook: the four places that must agree, honest blast-radius counting, and the tests it must have.
-- [docs/evaluation.md](docs/evaluation.md) — the evaluation harness: the eighteen scenarios, what is scored, and what is not scored yet.
+- [docs/evaluation.md](docs/evaluation.md) — the evaluation harness: the twenty scenarios, what is scored, and what is not scored yet.
 - [docs/demo.md](docs/demo.md) — the demo environment: what runs, how to start it, and how to break it on purpose.
 - [lab/aws/README.md](lab/aws/README.md) — an AWS test lab for your own account: one small EC2 instance with k3s, Prometheus and the agent, five faults to inject, the cost (about $0.03 an hour running) and the teardown, with an [architecture diagram](lab/aws/diagram/sre-agent-aws-lab-architecture.png).
 - [lab/aws-serverless/README.md](lab/aws-serverless/README.md) — a serverless Bedrock scoring lab: one Lambda function in front of two Amazon Nova models, with a $10 Bedrock budget and kill switch; a scoring run costs about $0.003 (Nova Lite) to $0.025 (Nova 2 Lite) and nothing when idle, with an [architecture diagram](lab/aws-serverless/diagram/sre-agent-aws-serverless-lab-architecture.png).
@@ -137,8 +137,8 @@ That is the whole install. The script makes a private Python
 folder (`.venv`, nothing is installed system-wide), installs
 `sre-agent` with its server parts from this source copy, and
 then proves the install works: it prints the version, runs one
-demo diagnosis, and runs the eighteen scored chaos scenarios, which
-must score 18 of 18. If any step fails, the script stops there and
+demo diagnosis, and runs the twenty scored chaos scenarios, which
+must score 20 of 20. If any step fails, the script stops there and
 says so — it never prints success for a step that did not pass.
 It was verified from a clean environment (a fresh copy with no
 `.venv` and no installed package) on 12 November 2026. Windows
@@ -315,7 +315,7 @@ uvicorn sre_agent.server:app --port 8080 # in another terminal: the server
 sre-agent incidents                      # list what the server knows
 sre-agent show <incident-id>             # one incident, with its diagnosis
 sre-agent postmortem-demo                # a demo incident's postmortem draft
-sre-agent evaluate                       # eighteen chaos scenarios, scored
+sre-agent evaluate                       # twenty chaos scenarios, scored
 sre-agent regression-check               # fresh scores vs the recorded baseline
 sre-agent injection-check                # hostile telemetry must change nothing
 sre-agent tier3-check                    # Tier 3 drills + kill switch drills (demo)

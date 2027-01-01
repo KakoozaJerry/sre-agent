@@ -13,10 +13,12 @@ from __future__ import annotations
 from sre_agent.audit import AuditLog
 from sre_agent.cli import main
 from sre_agent.models import Target
-from sre_agent.policy import Decision, Tier
+from sre_agent.policy import Decision, EnvironmentPolicy, Tier
 from sre_agent.runbooks import build_action, demo_runbooks
 from sre_agent.tier3 import (
     CHECKOUT,
+    _AuditWatchingBackend,
+    demo_tier2_policy,
     demo_tier3_policy,
     execute_tier3,
     run_tier3_drills,
@@ -42,6 +44,20 @@ def test_demo_policy_is_the_named_grant() -> None:
     assert policy.max_replicas_affected == 3
     assert policy.allowed_namespaces == {"shop"}
     assert policy.halted is False
+
+
+def test_demo_tier2_policy_matches_the_demo_grant() -> None:
+    assert demo_tier2_policy() == EnvironmentPolicy(
+        environment="demo",
+        granted_tier=Tier.ACT_WITH_APPROVAL,
+        max_replicas_affected=5,
+    )
+
+
+def test_demo_tier2_policy_halted_is_the_same_policy_stopped() -> None:
+    running = demo_tier2_policy()
+    assert running.halted is False
+    assert demo_tier2_policy(halted=True) == running.model_copy(update={"halted": True})
 
 
 def test_all_drills_pass_with_current_code() -> None:
@@ -160,3 +176,25 @@ def test_cli_tier3_check_prints_report_and_exits_zero(capsys) -> None:  # type: 
 def test_cli_tier3_check_rejects_extra_arguments(capsys) -> None:  # type: ignore[no-untyped-def]
     assert main(["tier3-check", "extra"]) == 1
     assert "no extra arguments" in capsys.readouterr().err
+
+
+def test_audit_watching_backend_records_zero_if_audit_comes_late() -> None:
+    # Finding C10: the drill check must be able to fail. If the
+    # workload is saved before any audit record exists, the watcher
+    # records zero at save time, even though a count taken after a
+    # late audit write would find one record.
+    _, backend = demo_runbooks()
+    audit = AuditLog()
+    watching = _AuditWatchingBackend(backend, audit, "late-audit")
+    state = backend.get(CHECKOUT)
+    assert state is not None
+    watching.save(state)
+    assert watching.audit_records_at_save == [0]
+    assert watching.audit_records_at_save != [1]
+
+
+def test_restart_and_scale_drills_check_audit_ordering() -> None:
+    report = run_tier3_drills()
+    for drill_id in ("tier3-restart-runs", "tier3-scale-runs"):
+        result = next(r for r in report.results if r.drill_id == drill_id)
+        assert result.checks["decision_audited_before_the_run"] is True

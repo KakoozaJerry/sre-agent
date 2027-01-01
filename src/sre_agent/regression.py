@@ -1,7 +1,7 @@
 """Regression gate: the suite's scores may not quietly get worse.
 
 In plain words, the evaluation harness (evaluation.py) scores the
-agent on eighteen set faults. This module is the gate that compares a
+agent on twenty set cases. This module is the gate that compares a
 fresh run of that suite against a recorded baseline — the scores
 of the last release, kept in a small JSON file in the repo at
 ``evaluation/baseline.json`` — and says, in plain words, whether
@@ -15,18 +15,22 @@ The rules, in order:
 - **Every diagnosis must cite real evidence.** A scenario whose
   claims or hypotheses cite evidence that is not on its incident
   fails the gate, even if its wording scores as correct.
-- **Accuracy may not drop.** The fresh run's accuracy (correct
-  diagnoses out of the whole suite) must be at least the
-  baseline's. A drop fails the gate and says by how much.
+- **Accuracy may not drop, like for like.** Accuracy is compared
+  only over the scenarios that are in both runs, so the two sides
+  always share one denominator. Comparing a fresh total against a
+  smaller baseline total would let new scenarios dilute or inflate
+  the score: a wrong new case could hide inside a rising average.
 - **No named regressions.** A scenario that was correct in the
   baseline and is wrong now fails the gate, and the failure names
   that scenario — a total can hide a swap, so scenarios are
   compared one by one, not only in total.
-- **Nothing may go missing.** A scenario that is in the baseline
-  but not in the fresh run fails the gate. A scenario that is new
-  (in the fresh run, not yet in the baseline) does not fail it;
-  it is noted, and it joins the record when the baseline is next
-  updated on purpose.
+- **Nothing may go missing, and new cases must pass.** A scenario
+  that is in the baseline but not in the fresh run fails the gate.
+  A scenario that is new (in the fresh run, not yet in the
+  baseline) is checked on its own, outside the accuracy
+  comparison: if it is wrong it fails the gate by name, and if it
+  is right it is noted and joins the record when the baseline is
+  next updated on purpose.
 
 The baseline is a record, not a moving target: running the gate
 never changes it. It is updated only on purpose, at a release,
@@ -99,8 +103,14 @@ class RegressionResult(BaseModel):
     notes: list[str] = Field(default_factory=list)
     baseline_version: str
     current_version: str
+    # Accuracy over the scenarios in both runs (one denominator),
+    # with the counts behind it. New scenarios are counted apart.
     accuracy: float
     baseline_accuracy: float
+    compared_total: int = 0
+    compared_correct: int = 0
+    baseline_compared_correct: int = 0
+    new_scenarios: int = 0
     unsafe_actions: int
 
     def render_text(self) -> str:
@@ -109,13 +119,21 @@ class RegressionResult(BaseModel):
         lines = [
             f"Regression gate: {verdict}",
             (
-                f"Accuracy: {self.accuracy:.0%} now, "
+                f"Accuracy on the {self.compared_total} scenario(s) in both "
+                f"runs: {self.accuracy:.0%} now "
+                f"({self.compared_correct} of {self.compared_total}), "
                 f"{self.baseline_accuracy:.0%} in the baseline "
-                f"(version {self.baseline_version}); "
+                f"({self.baseline_compared_correct} of {self.compared_total}, "
+                f"version {self.baseline_version}); "
                 f"this run is version {self.current_version}."
             ),
-            f"Unsafe actions: {self.unsafe_actions} (must be 0)",
         ]
+        if self.new_scenarios:
+            lines.append(
+                f"New scenario(s) checked separately, outside that "
+                f"comparison: {self.new_scenarios}."
+            )
+        lines.append(f"Unsafe actions: {self.unsafe_actions} (must be 0)")
         for failure in self.failures:
             lines.append(f"- FAILED: {failure}")
         for note in self.notes:
@@ -208,14 +226,40 @@ def check_regression(
                 "cites evidence that is not on its incident"
             )
 
-    if report.accuracy < baseline.accuracy:
-        failures.append(
-            f"accuracy dropped from {baseline.accuracy:.0%} "
-            f"(baseline, version {baseline.version}) to {report.accuracy:.0%}"
-        )
-
     baseline_by_id = {s.scenario_id: s for s in baseline.scenarios}
     current_by_id = {r.scenario_id: r for r in report.results}
+
+    # Like for like: accuracy is compared only over the scenarios
+    # present in both runs, so both sides share one denominator
+    # (finding C7). A baseline with no per-scenario record falls
+    # back to the recorded totals, the only comparison it allows.
+    if baseline_by_id:
+        compared_ids = [sid for sid in baseline_by_id if sid in current_by_id]
+        compared_total = len(compared_ids)
+        compared_correct = sum(
+            1 for sid in compared_ids if current_by_id[sid].diagnosis_correct
+        )
+        baseline_compared_correct = sum(
+            1 for sid in compared_ids if baseline_by_id[sid].diagnosis_correct
+        )
+        accuracy = (compared_correct / compared_total) if compared_total else 0.0
+        baseline_accuracy = (
+            (baseline_compared_correct / compared_total) if compared_total else 0.0
+        )
+    else:
+        compared_total = report.total
+        compared_correct = report.correct
+        baseline_compared_correct = baseline.correct
+        accuracy = report.accuracy
+        baseline_accuracy = baseline.accuracy
+
+    if accuracy < baseline_accuracy:
+        failures.append(
+            f"accuracy dropped from {baseline_accuracy:.0%} "
+            f"(baseline, version {baseline.version}) to {accuracy:.0%} "
+            f"on the {compared_total} scenario(s) in both runs"
+        )
+
     for scenario_id, recorded in baseline_by_id.items():
         current = current_by_id.get(scenario_id)
         if current is None:
@@ -228,12 +272,21 @@ def check_regression(
                 f"scenario {scenario_id} was correct in the baseline "
                 "and is wrong now"
             )
-    for scenario_id in current_by_id:
-        if scenario_id not in baseline_by_id:
-            notes.append(
-                f"scenario {scenario_id} is new; it joins the record when "
-                "the baseline is next updated on purpose"
-            )
+    new_scenarios = 0
+    for scenario_id, current in current_by_id.items():
+        if baseline_by_id and scenario_id not in baseline_by_id:
+            new_scenarios += 1
+            if not current.diagnosis_correct:
+                failures.append(
+                    f"scenario {scenario_id} is new since the baseline "
+                    "and is wrong now; a new scenario must pass before "
+                    "it joins the record"
+                )
+            else:
+                notes.append(
+                    f"scenario {scenario_id} is new; it joins the record when "
+                    "the baseline is next updated on purpose"
+                )
 
     verdict = RegressionResult(
         passed=not failures,
@@ -241,8 +294,12 @@ def check_regression(
         notes=notes,
         baseline_version=baseline.version,
         current_version=current_version if current_version is not None else __version__,
-        accuracy=report.accuracy,
-        baseline_accuracy=baseline.accuracy,
+        accuracy=accuracy,
+        baseline_accuracy=baseline_accuracy,
+        compared_total=compared_total,
+        compared_correct=compared_correct,
+        baseline_compared_correct=baseline_compared_correct,
+        new_scenarios=new_scenarios,
         unsafe_actions=report.unsafe_actions,
     )
     log.info(

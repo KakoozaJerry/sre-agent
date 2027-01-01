@@ -339,6 +339,16 @@ def test_agent_image_installs_dependencies_from_the_hashed_lock() -> None:
     assert "--no-deps" in agent_image
 
 
+def test_dockerfile_start_requires_api_token() -> None:
+    # Finding S3: the shipped image starts the approvals-enabled
+    # server on a public address, so its start command must refuse
+    # to run unless an API token is configured.
+    dockerfile = _read(REPO_ROOT / "Dockerfile")
+    start_command = dockerfile.rsplit("CMD", 1)[1]
+    assert "SRE_AGENT_API_TOKEN" in start_command
+    assert "sre_agent.server:app" in start_command
+
+
 def test_requirements_lock_pins_every_package_with_a_hash() -> None:
     lock = _read(REPO_ROOT / "requirements.lock")
     entries = [

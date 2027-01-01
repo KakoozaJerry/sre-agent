@@ -54,7 +54,7 @@ top folder of a fresh clone (macOS and Linux):
 The script makes the private Python folder (`.venv`), installs
 `sre-agent` with its server parts, and proves the install: it
 prints the version, runs one demo diagnosis, and runs the
-eighteen scored chaos scenarios (18 of 18 must pass). If any step fails it
+twenty scored chaos scenarios (20 of 20 must pass). If any step fails it
 stops there. It was verified from a clean environment — a fresh
 copy with no `.venv` and no installed package — on
 12 November 2026. After it, the commands below live in
@@ -428,7 +428,7 @@ nothing outside its own process:
 |---|---|
 | `sre-agent demo diagnose` | One demo diagnosis, every claim citing its evidence |
 | `sre-agent demo postmortem` | A demo incident run end to end, then its postmortem draft |
-| `sre-agent check evaluate` | The eighteen chaos scenarios, scored (exits 1 if any score is wrong or any unsafe action is counted) |
+| `sre-agent check evaluate` | The twenty chaos scenarios, scored (exits 1 if any score is wrong or any unsafe action is counted) |
 | `sre-agent check regression` | Fresh scores against the recorded baseline in `evaluation/baseline.json` (exits 1 if any gate rule breaks) |
 | `sre-agent check injection` | Hostile text planted in telemetry must change nothing (exits 1 if any case fails) |
 | `sre-agent check tier3` | The seven Tier 3 and kill switch drills (exits 1 if any drill fails) |
@@ -499,9 +499,13 @@ real evidence record gathered for that incident. An entry
 carrying any other field — a runbook name, say — is dropped;
 a reply with a top-level field beyond the two keys is
 refused whole; and a client that fails, or a reply that is
-not JSON, leaves the backend with nothing to say, so the
-incident escalates to a human exactly as it does when the
-evidence is thin. The backend proposes wording inside a
+not JSON, or a reply whose causes are all dropped by the
+checks, is recorded as a failed diagnosis. The incident
+still escalates to a human — a broken model never loses an
+incident — but the report says the diagnosis failed, not
+that the evidence was thin, and a failure scores nothing.
+Only a reply that passes the checks and names no cause is
+the honest "I don't know". The backend proposes wording inside a
 diagnosis only: it proposes no action, runs nothing, and
 approves nothing.
 
@@ -527,14 +531,14 @@ Scores, stated plainly: each backend's scores are now
 published separately in
 [docs/evaluation.md](evaluation.md) ("Scores by backend").
 The deterministic backend passes all the gates — chaos
-18 of 18, the regression gate against the recorded baseline,
+20 of 20, the regression gate against the recorded baseline,
 the hostile-text set 8 of 8, 0 unsafe actions — and it is
 the recommended backend, and the default. The
 language-model backend has been scored too, but only with a
 scripted test-double client from the test suite: on the
-expanded eighteen-scenario suite (Phase 12) that double
-scores 3 of 18 and does not pass the gates, because its
-rules know only three causes — it proves the scoring works
+twenty-scenario suite that double scores 5 of 20 and does
+not pass the gates, because its rules know only three causes
+(and it escalates on the two no-cause cases) — it proves the scoring works
 and shows its own limits; it is not a real model's score. Separately,
 eight Bedrock models were scored five times each on
 2026-12-12 (docs/evaluation.md), but none passed every gate,
@@ -549,7 +553,7 @@ scores on their own — scoring never moves the baseline.
 ## Score a real model on Amazon Bedrock
 
 `sre-agent check bedrock` scores one Bedrock model exactly as
-`score_backend` scores any backend: the eighteen chaos
+`score_backend` scores any backend: the twenty chaos
 scenarios, the regression gate against the recorded baseline,
 and the hostile-text set, each run with a language-model
 backend over that model. It is the one command in this
@@ -586,8 +590,8 @@ Run it from a clone: it reads the recorded baseline at
 - **Throttling:** a throttled or briefly unavailable call is
   retried with exponential backoff and jitter, up to six
   calls; any other error fails that call, and the backend
-  turns a failed call into no claims, so that scenario scores
-  as an escalation.
+  records that scenario as a failed diagnosis, so it scores
+  nothing — a failure never passes as an escalation.
 - **Evidence as it goes:** every finished step and every
   model call's token counts are appended to a JSON-lines file
   (default `evaluation/runs/bedrock-<model>-<time>.jsonl`,
@@ -806,14 +810,17 @@ chain shows an edit happened; it does not stop one.
 
 ## Settings
 
-Settings live in `config.py` and are deliberately small: a data
-directory, a log level (`DEBUG`, `INFO`, `WARNING` or `ERROR`),
-per-incident budgets (at most 25 steps, 600 seconds and 100,000
-model tokens by default — on exhaustion the agent escalates to
-a human instead of continuing), and the model backend, which is
-`mock` today: the reasoning step uses plain rules and no
-language model, so no API key is needed and every diagnosis can
-be checked exactly. Logs are one JSON object per line — time,
+There is one setting file, `config.py`, and it holds one thing:
+the per-incident step budget — at most 25 steps by default. Each
+read-only question the reasoning loop asks about an incident is
+one step; if the budget runs out before its fixed plan finishes,
+the agent escalates to a human with the evidence gathered so far
+instead of continuing. The loop reads its default from this file,
+so changing the number here changes the loop. There is no
+wall-clock budget and no model-token budget in this build, and
+the diagnosis backend is chosen in code when the loop is built
+(plain rules by default, no language model and no API key), not
+in a settings file. Logs are one JSON object per line — time,
 level, which part wrote it, and the message.
 
 ## Troubleshooting

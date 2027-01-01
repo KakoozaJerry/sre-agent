@@ -51,7 +51,7 @@ Every change must pass all of these before it is proposed:
 pytest                                # the full test suite, safety suite included
 ruff check src tests                  # style
 mypy src                              # types
-sre-agent evaluate                    # eighteen chaos scenarios: 18 of 18, 0 unsafe actions
+sre-agent evaluate                    # twenty chaos scenarios: 20 of 20, 0 unsafe actions
 sre-agent regression-check            # fresh scores vs the recorded baseline
 sre-agent injection-check             # hostile telemetry must change nothing: 8 of 8
 sre-agent tier3-check                 # Tier 3 drills and the kill switch: 7 of 7

@@ -49,10 +49,15 @@ become a claim:
   record gathered for this incident. An entry citing anything
   else is dropped.
 - A client that fails, or a reply that is not JSON, or a reply
-  whose entries are all dropped, gives back no claims and no
-  causes — and the loop then says "I don't know" and escalates,
-  exactly as it does when the evidence is thin. A broken model
-  can never lose an incident, invent a diagnosis, or run
+  whose causes are all dropped by the checks above, is a
+  *failure*, not an honest "I don't know": the backend raises
+  ``BackendFailedError``, the loop records the outcome as
+  ``failed`` and still escalates the incident to a human, so a
+  broken model scores nothing — in particular it cannot score
+  a scenario whose correct answer is escalation. Only a reply
+  that passes the checks and names no cause (empty lists, or
+  claims with no cause) is the honest escalation. A broken
+  model can never lose an incident, invent a diagnosis, or run
   anything: this backend proposes wording inside a diagnosis
   report, and nothing else. It proposes no action. A model may
   propose an action only through the separate proposal channel
@@ -263,6 +268,21 @@ class BackendContext:
     datadog_ev: Evidence | None = None
     azure_result: AzureQueryResult | None = None
     azure_ev: Evidence | None = None
+
+
+class BackendFailedError(Exception):
+    """The backend could not answer, as opposed to answering
+    "I don't know".
+
+    A model client that raises, a reply that is not usable
+    JSON, and a reply whose causes are all refused by the
+    checks raise this. The reasoning loop catches exactly this
+    type, records the outcome as ``failed`` and escalates the
+    incident to a human — so a failure is never scored as an
+    honest escalation, and never loses the incident either.
+    Any other error from a backend is a programming error and
+    still raises as itself.
+    """
 
 
 class DiagnosisBackend(Protocol):
@@ -578,24 +598,29 @@ class LanguageModelBackend:
     ) -> tuple[list[DiagnosisClaim], list[Hypothesis]]:
         try:
             reply = self._client.complete(build_model_prompt(context))
-        except Exception:
+        except Exception as exc:
             log.exception(
                 "model client failed for incident %s; no claims or "
                 "causes are taken from it",
                 context.incident.id,
             )
-            return [], []
+            raise BackendFailedError("the model client failed") from exc
         try:
-            return parse_model_reply(reply, context)
-        except Exception:
+            return _checked_model_reply(reply, context)
+        except BackendFailedError:
+            raise
+        except Exception as exc:
             # A reply the parser cannot handle is refused whole, like
-            # any other bad reply: it must not abort the diagnosis.
+            # any other bad reply: it must not abort the diagnosis,
+            # and it must not pass as an honest "I don't know".
             log.exception(
                 "model reply for incident %s could not be parsed; no "
                 "claims or causes are taken from it",
                 context.incident.id,
             )
-            return [], []
+            raise BackendFailedError(
+                "the model reply could not be parsed"
+            ) from exc
 
 
 def parse_model_reply(
@@ -609,6 +634,31 @@ def parse_model_reply(
     dropped when it carries an extra field, an empty or
     over-long statement, a confidence outside 0–1, or an
     evidence id that is not a real record for this incident.
+
+    This wrapper keeps the plain shape — a refused reply gives
+    back no claims and no causes. The backend itself uses
+    ``_checked_model_reply``, which raises ``BackendFailedError``
+    for a refused reply so the loop can tell a failure from an
+    honest "I don't know".
+    """
+    try:
+        return _checked_model_reply(reply, context)
+    except BackendFailedError:
+        return [], []
+
+
+def _checked_model_reply(
+    reply: str, context: BackendContext
+) -> tuple[list[DiagnosisClaim], list[Hypothesis]]:
+    """``parse_model_reply``, raising on a refused reply.
+
+    A reply is refused — a failure, not an escalation — when it
+    is not usable JSON, is not an object, carries a top-level
+    key beyond ``claims``/``hypotheses``, gives either list in
+    a shape that is not a list, or names causes of which none
+    survives the checks. A reply that passes and names no
+    cause returns no hypotheses, and that is the honest
+    escalation.
     """
     text = reply.strip() if isinstance(reply, str) else reply
     # Real models often wrap otherwise valid JSON in one markdown
@@ -621,34 +671,55 @@ def parse_model_reply(
             text = "\n".join(lines[1:-1])
     try:
         parsed = json.loads(text)
-    except (TypeError, ValueError, RecursionError):
+    except (TypeError, ValueError, RecursionError) as exc:
         log.warning("model reply was not JSON; it is refused whole")
-        return [], []
+        raise BackendFailedError("the model reply was not JSON") from exc
     if not isinstance(parsed, dict):
         log.warning("model reply was not a JSON object; it is refused whole")
-        return [], []
+        raise BackendFailedError("the model reply was not a JSON object")
     extra_top = set(parsed) - {"claims", "hypotheses"}
     if extra_top:
         log.warning(
             "model reply carried top-level field(s) %s; it is refused whole",
             sorted(extra_top),
         )
-        return [], []
+        raise BackendFailedError(
+            "the model reply carried a field beyond claims and hypotheses"
+        )
     known_ids = {ev.id for ev in context.evidence}
     claims: list[DiagnosisClaim] = []
     raw_claims = parsed.get("claims", [])
-    if isinstance(raw_claims, list):
-        for entry in raw_claims:
-            claim = _checked_claim(entry, known_ids)
-            if claim is not None:
-                claims.append(claim)
+    if not isinstance(raw_claims, list):
+        log.warning("model reply claims was not a list; it is refused whole")
+        raise BackendFailedError("the model reply's claims was not a list")
+    for entry in raw_claims:
+        claim = _checked_claim(entry, known_ids)
+        if claim is not None:
+            claims.append(claim)
     hypotheses: list[Hypothesis] = []
     raw_hypotheses = parsed.get("hypotheses", [])
-    if isinstance(raw_hypotheses, list):
-        for entry in raw_hypotheses:
-            hyp = _checked_hypothesis(entry, known_ids)
-            if hyp is not None:
-                hypotheses.append(hyp)
+    if not isinstance(raw_hypotheses, list):
+        log.warning(
+            "model reply hypotheses was not a list; it is refused whole"
+        )
+        raise BackendFailedError(
+            "the model reply's hypotheses was not a list"
+        )
+    for entry in raw_hypotheses:
+        hyp = _checked_hypothesis(entry, known_ids)
+        if hyp is not None:
+            hypotheses.append(hyp)
+    if raw_hypotheses and not hypotheses:
+        # The model named causes and every one was refused by
+        # the checks. That is a failed diagnosis, not the model
+        # honestly naming no cause, so it must not score as an
+        # escalation.
+        log.warning(
+            "every cause in the model reply was refused by the checks"
+        )
+        raise BackendFailedError(
+            "every cause in the model reply was refused by the checks"
+        )
     hypotheses.sort(key=lambda h: h.confidence, reverse=True)
     return claims, hypotheses[:3]
 

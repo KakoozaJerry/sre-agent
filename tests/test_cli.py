@@ -286,7 +286,7 @@ def test_check_evaluate_runs_the_suite(capsys):
 
     assert main(["check", "evaluate"], run_suite=run_evaluation) == 0
     out = capsys.readouterr().out
-    assert "Scenarios: 18" in out and "Correct diagnoses: 18" in out
+    assert "Scenarios: 20" in out and "Correct diagnoses: 20" in out
 
 
 def test_grouped_names_reject_unknown_subcommands(capsys):

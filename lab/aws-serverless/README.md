@@ -9,7 +9,7 @@ runs while you are not scoring, so it costs nothing when idle.
 
 Use the [EC2 lab](../aws/README.md) to watch the agent diagnose a live
 workload. Use this lab to measure how a real model does on the same
-18 chaos scenarios, regression gate and injection set, and what each
+20 chaos scenarios, regression gate and injection set, and what each
 run costs. It reruns the published benchmark in
 [docs/evaluation.md](../../docs/evaluation.md) (eight models, five
 runs each, 12 December 2026) with the same scorer and the same
@@ -131,7 +131,7 @@ Nova 2 Lite use `--model-id us.amazon.nova-2-lite-v1:0 --input-price
 0.33 --output-price 2.75`.
 
 The run is the same as `sre-agent check bedrock` without `--lambda`:
-it scores the model on the 18 chaos scenarios, the regression gate and
+it scores the model on the 20 chaos scenarios, the regression gate and
 the injection set, prints the tokens Bedrock reported and the cost at
 the prices you gave, and writes each step to `evaluation/runs/` as it
 goes. With `--lambda`, each call goes through the function, replies
